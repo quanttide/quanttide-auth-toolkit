@@ -1,0 +1,68 @@
+# quanttide-auth-toolkit 契约
+
+## 角色
+
+- 身份 provider：`qtcloud-auth`，负责登录、注册、验证码、签发 access token。
+- client provider：`qtcloud-pay`、`qtcloud-learn` 等业务云，负责保护本域 API。
+- toolkit：双方之间的接入协议库，封装 client provider 侧重复实现。
+
+## 最小配置面
+
+| 环境变量 | 必填 | 说明 |
+|----------|------|------|
+| `SECRET_KEY` | 生产必填 | client provider 签发/校验服务间 HS256 token |
+| `AUTH_JWT_PUBLIC_JWK` | 推荐 | 身份 provider 的 RSA public JWK 或 JWKS JSON |
+| `AUTH_JWT_PUBLIC_PEM` | 兼容 | RSA public key PEM |
+| `AUTH_JWKS_URL` | 推荐方向 | 远程 JWKS 地址，支持缓存和轮换 |
+| `AUTH_JWT_ISSUER` | 可选 | 非空时强校验 `iss` |
+| `AUTH_JWT_AUDIENCE` | 可选 | 非空时强校验 `aud` |
+| `ADMIN_TOKEN` | 可选 | 运维通道，必须通过密钥系统注入 |
+
+生产至少应配置 `SECRET_KEY`，并配置一种身份 provider 公钥来源。若没有任何公钥来源，业务云只能接受本域服务间凭据，不应打开匿名业务 API。
+
+## 公钥获取
+
+第一版支持三种来源：
+
+1. 静态 JWK/JWKS：兼容 `qtcloud-pay` 当前 `AUTH_JWT_PUBLIC_JWK`。
+2. 静态 PEM：兼容 `qtcloud-learn` 当前 `JWT_PUBLIC_KEY` 形态。
+3. 远程 JWKS：面向后续 `/.well-known/jwks.json`，带缓存与按需刷新。
+
+验证器必须只接受明确支持的算法。当前支持 `RS256` 与 `HS256`，拒绝 `none` 和未知算法。
+
+## Claims 语义
+
+toolkit 把不同来源 claims 标准化为：
+
+- `Subject`：来自 `sub`，兼容 `user_id`、`customer_id`。
+- `Issuer`：来自 `iss`。
+- `Audience`：支持字符串或字符串数组。
+- `Roles`：来自 `roles`。
+- `Permissions`：来自 `permissions`。
+- `ExpiresAt` / `IssuedAt` / `ID`：来自 `exp`、`iat`、`jti`。
+
+`exp` 必须存在且未过期。`iss` / `aud` 只有在 client provider 配置期望值时才强校验，以兼容当前 `qtcloud-auth`。
+
+## HTTP 失败语义
+
+- 缺少 token：401。
+- token 无效、过期、签名错误：401。
+- token 有效但权限不足：403。
+- 权限存储或 checker 异常：500，不能降级放行。
+- 默认 fail-closed：受保护路由没有明确通过规则时拒绝。
+
+## 权限与属主
+
+toolkit 只提供接口和纯逻辑：
+
+- `rbac.PermissionChecker`：按主体和权限判断是否允许。
+- `owner.MatchSubject`：判断 claims subject 与资源属主是否一致。
+- 业务云仍持有自己的角色表、权限矩阵和资源归属查询。
+
+## 服务间凭据
+
+client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token 必须包含 `sub`、`exp`、`iat`、`jti`，可选 `roles` / `permissions`。签发方不得把密钥写入代码或日志。
+
+## 版本与兼容
+
+Go module 位于 `packages/go`，发布 tag 使用子目录前缀，例如 `packages/go/v0.0.1`。第一版 API 处于 `v0.0.x`，允许小步演进；破坏性变更需更新 docs、示例和接入方。

@@ -1,12 +1,38 @@
 # quanttide-auth-toolkit
 
-量潮身份认证工具箱 — 身份认证领域共享库与工具集。
+量潮身份认证工具箱是身份云 provider 与各业务云 client provider 之间的接入契约库。它不是认证服务本身，而是把登录后 token 验签、身份注入、权限判断、属主校验和服务间凭据这些重复接入工作标准化。
 
-## 概述
+## 仓库结构
 
-本仓库用于维护量潮身份认证领域的共享工具，包括：
+| 路径 | 说明 |
+|------|------|
+| `docs/` | 身份云接入需求、端点规格和 provider/client 契约 |
+| `packages/go/` | Go 实现，模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go` |
+| `packages/go/pkg/tokenverify` | JWT/JWK/PEM 验签与 claims 标准化 |
+| `packages/go/pkg/jwks` | 静态 JWK/JWKS 与远程 JWKS 缓存 |
+| `packages/go/pkg/middleware` | HTTP 身份注入与权限检查中间件 |
+| `packages/go/pkg/rbac` | 角色/权限纯逻辑模型与内存检查器 |
+| `packages/go/pkg/owner` | 属主校验纯函数 |
+| `packages/go/pkg/servicetoken` | HS256 服务间凭据签发 |
 
-- 待补充
+## Go 使用
+
+```go
+verifier, err := tokenverify.New(tokenverify.Config{
+    HMACSecret:      os.Getenv("SECRET_KEY"),
+    StaticPublicJWK: os.Getenv("AUTH_JWT_PUBLIC_JWK"),
+    Issuer:          os.Getenv("AUTH_JWT_ISSUER"),
+    Audience:        os.Getenv("AUTH_JWT_AUDIENCE"),
+})
+```
+
+完整示例见 `packages/go/examples/http-server`。
+
+## 参考文档
+
+- [接入需求](docs/requirements.md)
+- [API 与领域模型规格](docs/specification.md)
+- [toolkit 契约](docs/toolkit-contract.md)
 
 ## 许可
 
