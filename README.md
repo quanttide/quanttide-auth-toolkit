@@ -34,6 +34,10 @@ verifier, err := tokenverify.New(tokenverify.Config{
 - [API 与领域模型规格](docs/specification.md)
 - [toolkit 契约](docs/toolkit-contract.md)
 
+## 发布
+
+Go 包从下一版本起使用人类发布 tag `go/vX.Y.Z`；CI 会自动创建 Go 子目录模块别名 tag `packages/go/vX.Y.Z`，供 `go get github.com/quanttide/quanttide-auth-toolkit/packages/go@vX.Y.Z` 解析。历史 tag `packages/go/v0.0.1` 保留不变，不回溯创建 `go/v0.0.1`。
+
 ## 许可
 
-[CC BY 4.0](LICENSE)
+[Apache License 2.0](LICENSE)

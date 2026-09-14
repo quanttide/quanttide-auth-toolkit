@@ -1,0 +1,13 @@
+# Changelog
+
+## [Unreleased]
+
+- 仓库许可由 CC BY 4.0 改为 Apache-2.0：`LICENSE` 与 README 许可说明同步。
+- 新增 Go 包发布工作流：使用 `go/vX.Y.Z` 人类 tag，CI 校验质量门并自动创建 `packages/go/vX.Y.Z` 模块别名 tag；历史 `packages/go/v0.0.1` 保留不变。
+- 新增根与 Go 包 CHANGELOG，补齐发布质量门所需版本条目。
+
+## [0.0.1] - 2026-09-13
+
+- 初始化身份云接入契约文档：需求、API 与领域模型规格、toolkit provider/client 契约。
+- 初始化 Go 基础库：JWT/JWK/PEM 验签、claims 标准化、HTTP 身份注入、RBAC、属主校验和服务间凭据。
+- 发布 Go 子目录模块 tag `packages/go/v0.0.1`。

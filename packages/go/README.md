@@ -24,4 +24,4 @@ go vet ./...
 
 ## 版本
 
-本模块使用子目录 tag：`packages/go/vX.Y.Z`。
+新版本发布使用人类 tag `go/vX.Y.Z`；release CI 自动创建 `packages/go/vX.Y.Z` 模块别名。历史 `packages/go/v0.0.1` 保留不变。
