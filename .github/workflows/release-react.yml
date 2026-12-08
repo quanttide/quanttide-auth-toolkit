@@ -1,0 +1,86 @@
+name: release-react
+
+on:
+  push:
+    tags:
+      - 'react/*'
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/react
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: validate release metadata
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          case "$RELEASE_TAG" in
+            react/v*) ;;
+            *) echo "expected a react/vX.Y.Z tag, got $RELEASE_TAG" >&2; exit 1 ;;
+          esac
+
+          VERSION="${RELEASE_TAG#react/v}"
+          test "$(node -p "require('./package.json').version")" = "$VERSION" || {
+            echo "package.json version does not match tag $RELEASE_TAG" >&2
+            exit 1
+          }
+          grep -Fq "## [$VERSION]" CHANGELOG.md
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  publish:
+    needs: quality-gates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/react
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+      - run: npm run build
+
+      - run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_API_TOKEN }}
+
+      # 发出去不等于别人装得上：新版本 tarball 在官方 CDN 有数分钟传播延迟，
+      # 这里轮询到 200 才算发布完成，避免使用方 install 时踩 notarget/404。
+      - name: Verify tarball installable
+        working-directory: .
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#react/v}"
+          NAME=$(node -p "require('./packages/react/package.json').name")
+          URL="https://registry.npmjs.org/${NAME}/-/${NAME}-${VERSION}.tgz"
+          for i in $(seq 1 20); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL")
+            echo "attempt ${i}: ${CODE} ${URL}"
+            if [ "$CODE" = "200" ]; then
+              echo "tarball available"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::tarball 未在 10 分钟内可用，使用方 install 会失败"
+          exit 1

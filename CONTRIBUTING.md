@@ -19,6 +19,7 @@
 | `docs/` | 接入需求、端点规格、provider/client 契约（`toolkit-contract.md` 为对外契约） |
 | `packages/go/` | Go 实现：验签、JWKS、中间件、RBAC、属主校验、服务间凭据 |
 | `packages/typescript/` | TypeScript 客户端接入包（npm 包 `quanttide-auth`） |
+| `packages/react/` | React 绑定（npm 包 `react-quanttide-auth`），依赖 `packages/typescript` |
 
 ## 开发与验证
 
@@ -45,6 +46,7 @@ go test ./...
 |------|----------|------|
 | Go | `go/vX.Y.Z` | module 路径带子目录前缀 |
 | TypeScript | `typescript/vX.Y.Z` | npm 版本号无 `v` 前缀；工作流校验 tag ↔ `package.json` ↔ CHANGELOG |
+| React 绑定 | `react/vX.Y.Z` | 同上；依赖的 `quanttide-auth` 版本随语言核心包同改 |
 
 TypeScript 发布流程：改 `packages/typescript/package.json` 版本与 `CHANGELOG.md` → 提交推送 → 打 tag 推送 → 工作流跑质量门、`npm publish`、并轮询 npm tarball 到可用为止。
 

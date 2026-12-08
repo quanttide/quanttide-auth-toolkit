@@ -9,6 +9,7 @@
 | `docs/` | 身份云接入需求、端点规格和 provider/client 契约 |
 | `packages/go/` | Go 实现，模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go` |
 | `packages/typescript/` | TypeScript 客户端接入包（npm 包 `quanttide-auth`）：登录、token 存储、身份解析、账号信息 |
+| `packages/react/` | React 绑定（npm 包 `react-quanttide-auth`）：登录态 Provider 与 `useAuth`，依赖 `quanttide-auth`；框架一套、语言核心一套 |
 | `packages/go/pkg/tokenverify` | JWT/JWK/PEM 验签与 claims 标准化 |
 | `packages/go/pkg/jwks` | 静态 JWK/JWKS 与远程 JWKS 缓存 |
 | `packages/go/pkg/middleware` | HTTP 身份注入与权限检查中间件 |

@@ -1,0 +1,10 @@
+# Changelog
+
+## [0.1.0-alpha.1] - 2026-12-08
+
+React 绑定层单独成包（框架一套、语言核心一套）：依赖 `quanttide-auth`，Go/Flutter 侧不装。
+
+- `AuthProvider`：登录态收成全站唯一来源——装载时读 token 并拉 `/userinfo`；401 视为 token 失效，自动清 token 退回未登录态；网关 5xx 保留登录态并给 `infoError`
+- `useAuth()`：取 `token`/`info`/`infoError`/`login`/`logout`/`reload`；`login` 透传 `onRetry`（唤醒重试进度）与失败 `AuthError`，显示文案归调用方
+- `client` 可注入自定义 `AuthClient`（测试注入 MemoryStorage、多套账号体系并存）
+- 母本为三个站点各自手写的登录态上下文（qtclass lite 的 `AuthProvider`/`useAuth`、qtcloud-auth lite 与 qtdata lite 的页内状态），测试 8/8
