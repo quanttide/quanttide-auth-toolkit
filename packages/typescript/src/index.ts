@@ -1,0 +1,213 @@
+// 量潮身份云客户端 SDK：登录、token 存储、身份解析、账号信息。
+// 覆盖身份云公开端点（见 docs/toolkit-contract.md「客户端接入」节）；
+// 运维端点（/admin/*）不经过客户端，不在本包范围。
+
+const TOKEN_STORAGE_KEY = 'qtcloud_account_jwt'
+
+/** 唤醒重试默认值：与 auth lite / auth studio 的参考实现一致（3 次 × 3 秒） */
+const DEFAULT_RETRIES = 3
+const DEFAULT_RETRY_DELAY_MS = 3000
+
+type ImportMetaLike = { env?: Record<string, string | undefined> }
+const metaEnv = (import.meta as unknown as ImportMetaLike).env
+
+/** 默认身份云地址：构建注入 VITE_QTCLOUD_AUTH_BASE_URL，未注入则本地联调 localhost */
+export const DEFAULT_BASE_URL: string =
+  metaEnv?.VITE_QTCLOUD_AUTH_BASE_URL ?? 'http://localhost:8080'
+
+/** 登录异常：携带状态码与服务端错误信息 */
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+
+  /** 网关 502/503/504：共享 RDS Serverless 冷启动在唤醒，等一会儿重试即可恢复 */
+  get waking(): boolean {
+    return this.status === 502 || this.status === 503 || this.status === 504
+  }
+}
+
+export interface UserInfo {
+  sub: string
+  username: string
+  email: string
+  phone: string
+  nickname: string
+}
+
+export interface LoginOptions {
+  /** 最大尝试次数（含首次），默认 3 */
+  retries?: number
+  /** 唤醒重试间隔毫秒，默认 3000 */
+  retryDelayMs?: number
+}
+
+export interface AuthClientOptions {
+  /** 身份云地址，默认 DEFAULT_BASE_URL */
+  baseUrl?: string
+  /** token 本地存储键，默认 qtcloud_account_jwt */
+  storageKey?: string
+  /** 存储实现，默认 localStorage（传入可适配非浏览器环境） */
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+}
+
+export class AuthClient {
+  private readonly baseUrl: string
+  private readonly storageKey: string
+  private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+  constructor(options: AuthClientOptions = {}) {
+    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
+    this.storageKey = options.storageKey ?? TOKEN_STORAGE_KEY
+    this.storage = options.storage ?? defaultStorage()
+  }
+
+  /** 当前 token（本地存储，未登录返回 null） */
+  token(): string | null {
+    return this.storage.getItem(this.storageKey)
+  }
+
+  /** 是否已持有 token */
+  hasToken(): boolean {
+    return this.token() !== null
+  }
+
+  /** 当前登录者：解 JWT payload 取 sub（兼容 user_id / userId），无 token 或解析失败返回 null */
+  userId(): string | null {
+    const token = this.token()
+    if (!token) return null
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    try {
+      const payload = JSON.parse(decodeBase64Url(parts[1])) as Record<string, unknown>
+      const subject = payload['sub'] ?? payload['user_id'] ?? payload['userId']
+      return typeof subject === 'string' && subject.length > 0 ? subject : null
+    } catch {
+      return null
+    }
+  }
+
+  /** 账号密码登录（/oauth/token，grant_type=password）；502/503/504 自动唤醒重试 */
+  async login(username: string, password: string, options: LoginOptions = {}): Promise<string> {
+    const retries = options.retries ?? DEFAULT_RETRIES
+    const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
+    let lastError: AuthError | null = null
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        return await this.loginOnce(username, password)
+      } catch (err) {
+        lastError = err instanceof AuthError ? err : new AuthError(String(err))
+        if (!lastError.waking || attempt === retries) throw lastError
+        await sleep(retryDelayMs)
+      }
+    }
+    throw lastError as AuthError
+  }
+
+  /** 登出（清除本地 token） */
+  logout(): void {
+    this.storage.removeItem(this.storageKey)
+  }
+
+  /** 账号信息（GET /userinfo，Bearer） */
+  async fetchUserInfo(): Promise<UserInfo> {
+    const resp = await this.authedFetch(`${this.baseUrl}/userinfo`)
+    if (!resp.ok) {
+      throw new AuthError(`获取账号信息失败（HTTP ${resp.status}）`, resp.status)
+    }
+    const body = (await resp.json()) as Partial<UserInfo>
+    return {
+      sub: body.sub ?? '',
+      username: body.username ?? '',
+      email: body.email ?? '',
+      phone: body.phone ?? '',
+      nickname: body.nickname ?? '',
+    }
+  }
+
+  /** 改昵称：用 POST 而非 PATCH——传统版 API 网关不支持 PATCH 方法（网关实测报错） */
+  async updateNickname(nickname: string): Promise<void> {
+    const resp = await this.authedFetch(`${this.baseUrl}/userinfo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+  }
+
+  /** 改密码（POST /oauth/password/change） */
+  async changePassword(oldPassword: string, newPassword: string): Promise<void> {
+    const resp = await this.authedFetch(`${this.baseUrl}/oauth/password/change`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+  }
+
+  private async authedFetch(url: string, init?: RequestInit): Promise<Response> {
+    const token = this.token()
+    if (!token) {
+      throw new AuthError('未登录')
+    }
+    return fetch(url, {
+      ...init,
+      headers: { ...init?.headers, Authorization: `Bearer ${token}` },
+    })
+  }
+
+  private async loginOnce(username: string, password: string): Promise<string> {
+    const resp = await fetch(`${this.baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'password',
+        username,
+        password,
+      }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+    const body = (await resp.json()) as { access_token?: string }
+    if (!body.access_token) {
+      throw new AuthError('登录响应缺少 access_token')
+    }
+    this.storage.setItem(this.storageKey, body.access_token)
+    return body.access_token
+  }
+}
+
+function defaultStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  if (typeof localStorage === 'undefined') {
+    throw new Error('当前环境无 localStorage，请在构造 AuthClient 时传入 options.storage')
+  }
+  return localStorage
+}
+
+function decodeBase64Url(segment: string): string {
+  const base64 = segment.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+  const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+async function errorMessage(resp: Response): Promise<string> {
+  try {
+    const body = (await resp.json()) as { error_description?: string; error?: string }
+    return body.error_description ?? body.error ?? `HTTP ${resp.status}`
+  } catch {
+    return `HTTP ${resp.status}`
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}

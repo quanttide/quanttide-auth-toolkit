@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 新增 TypeScript 客户端接入包 `packages/typescript`（npm 包 `quanttide-auth`）：`AuthClient` 登录（含冷启动唤醒重试 3×3s）、token 本地存储、JWT 身份解析、账号信息与改昵称/改密码；母本为 auth lite `authService.ts`/`accountApi.ts`，契约文档补「客户端接入」节。
+
 - 仓库许可由 CC BY 4.0 改为 Apache-2.0：`LICENSE` 与 README 许可说明同步。
 - 新增 Go 包发布工作流：使用 `go/vX.Y.Z` 人类 tag，CI 校验质量门并自动创建 `packages/go/vX.Y.Z` 模块别名 tag；历史 `packages/go/v0.0.1` 保留不变。
 - 新增根与 Go 包 CHANGELOG，补齐发布质量门所需版本条目。
