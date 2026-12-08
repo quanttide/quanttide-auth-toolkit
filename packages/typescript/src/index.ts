@@ -43,6 +43,15 @@ export interface LoginOptions {
   retries?: number
   /** 唤醒重试间隔毫秒，默认 3000 */
   retryDelayMs?: number
+  /** 每次唤醒重试前的回调：页面据此提示「正在唤醒，第 n/N 次重试」，不必自己写重试循环 */
+  onRetry?: (info: RetryInfo) => void
+}
+
+/** 唤醒重试进度：即将第 attempt 次尝试（已失败 attempt-1 次），delayMs 后重试 */
+export interface RetryInfo {
+  attempt: number
+  retries: number
+  delayMs: number
 }
 
 export interface AuthClientOptions {
@@ -101,6 +110,7 @@ export class AuthClient {
       } catch (err) {
         lastError = err instanceof AuthError ? err : new AuthError(String(err))
         if (!lastError.waking || attempt === retries) throw lastError
+        options.onRetry?.({ attempt: attempt + 1, retries, delayMs: retryDelayMs })
         await sleep(retryDelayMs)
       }
     }
@@ -155,7 +165,8 @@ export class AuthClient {
   private async authedFetch(url: string, init?: RequestInit): Promise<Response> {
     const token = this.token()
     if (!token) {
-      throw new AuthError('未登录')
+      // 带 401 状态码：页面统一按「回登录态」处理，无需先判断 hasToken()
+      throw new AuthError('未登录', 401)
     }
     return fetch(url, {
       ...init,
@@ -199,10 +210,17 @@ function decodeBase64Url(segment: string): string {
   return new TextDecoder().decode(bytes)
 }
 
+// 服务端错误字段的实际形状不统一：OAuth 风格 error/error_description、
+// 网关或框架风格 message/detail。宽容读取，避免把可读原因吞成「HTTP 401」。
 async function errorMessage(resp: Response): Promise<string> {
   try {
-    const body = (await resp.json()) as { error_description?: string; error?: string }
-    return body.error_description ?? body.error ?? `HTTP ${resp.status}`
+    const body = (await resp.json()) as {
+      error_description?: string
+      error?: string
+      message?: string
+      detail?: string
+    }
+    return body.error_description ?? body.error ?? body.message ?? body.detail ?? `HTTP ${resp.status}`
   } catch {
     return `HTTP ${resp.status}`
   }

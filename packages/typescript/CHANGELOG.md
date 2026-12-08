@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0-alpha.2] - 2026-12-08
+
+第二个使用方（qtdata lite）接入时暴露的三个问题，均为包内缺陷而非使用方各自该重写的胶水：
+
+- 失败信息被吞成 `HTTP 401`：服务端错误体字段不统一，`errorMessage` 原先只认 `error_description`/`error`；改为依次读 `error_description`/`error`/`message`/`detail`，都无才降级。
+- 唤醒重试无进度：`login` 新增 `onRetry` 回调（回报 `attempt`/`retries`/`delayMs`），页面可显示「正在唤醒，第 n/N 次」，不必自己写重试循环。
+- 未登录错误无状态码：无 token 调账号接口原抛 `AuthError('未登录')`（status 缺省），改为带 `401`，页面判 401 回登录态即可，无需先 `hasToken()`。
+- 文档：`docs/toolkit-contract.md`「客户端接入」失败语义扩写；README 补镜像环境安装须知与 `onRetry` 用法。
+
 ## [0.1.0-alpha.1] - 2026-12-08
 
 - 初始化 TypeScript 客户端接入包（npm 包 `quanttide-auth`）：`AuthClient` 登录（含唤醒重试 3×3s）、token 本地存储（默认 localStorage，可注入）、JWT 身份解析（sub，兼容 user_id/userId）、账号信息与改昵称/改密码。

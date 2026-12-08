@@ -10,6 +10,8 @@
 npm install quanttide-auth
 ```
 
+用国内镜像（npmmirror 等）时新版本会滞后同步，首次安装常见 `notarget`：加 `--registry=https://registry.npmjs.org` 直连官方仓库，或等镜像同步。
+
 ## 使用
 
 ```ts
@@ -19,6 +21,11 @@ const auth = new AuthClient({ baseUrl: "https://api.quanttide.com/qtcloud-auth" 
 
 // 登录（502/503/504 冷启动自动唤醒重试，默认 3 次 × 3 秒）
 await auth.login(username, password);
+
+// 唤醒重试用时长：onRetry 回报进度，页面显示「正在唤醒，第 n/N 次」
+await auth.login(username, password, {
+  onRetry: ({ attempt, retries }) => setHint(`认证服务正在唤醒，第 ${attempt}/${retries} 次重试…`),
+});
 
 // 登录态
 auth.hasToken();      // 是否已持有 token
@@ -42,8 +49,9 @@ await auth.changePassword(old, next);      // POST /oauth/password/change
 
 ## 失败语义
 
-- 凭证错误等业务失败：`AuthError`，`status` 携带 HTTP 状态码，`message` 取服务端 `error_description`。
-- 网关 502/503/504：共享 RDS Serverless 冷启动唤醒，`AuthError.waking` 为真，`login` 内部自动重试。
+- 凭证错误等业务失败：`AuthError`，`status` 携带 HTTP 状态码；`message` 依次取服务端 `error_description`/`error`/`message`/`detail`，都无才降级为 `HTTP <status>`。
+- 网关 502/503/504：共享 RDS Serverless 冷启动唤醒，`AuthError.waking` 为真，`login` 内部自动重试（可用 `onRetry` 拿进度）。
+- 未持有 token 调账号接口：直接抛 401「未登录」，不发请求——页面判 401 回登录态即可，无需先 `hasToken()`。
 
 ## 开发
 
