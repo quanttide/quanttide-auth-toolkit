@@ -21,7 +21,7 @@
 - 唤醒重试策略（502/503/504 × 3 次 × 3 秒）与重试进度提示 `RetryInfo.hint`
 - 冷启动终态文案 `WAKING_HINT`
 - 失败语义：401 不重试、未持 token 抛 401「未登录」、服务端错误字段宽容读取（`error_description`/`error`/`message`/`detail`）
-- token 存储键 `qtcloud_account_jwt`、baseUrl 的 `VITE_QTCLOUD_AUTH_BASE_URL` 注入约定
+- token 存储键 `quanttide-auth-jwt`、baseUrl 的 `VITE_QTCLOUD_AUTH_BASE_URL` 注入约定
 
 ## 流程约束
 

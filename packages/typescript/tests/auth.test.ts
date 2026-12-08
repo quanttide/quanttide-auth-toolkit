@@ -55,7 +55,7 @@ describe('AuthClient.login', () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 'tok123' }))
 
     await expect(client.login('zhangguo', 'pw')).resolves.toBe('tok123')
-    expect(storage.getItem('qtcloud_account_jwt')).toBe('tok123')
+    expect(storage.getItem('quanttide-auth-jwt')).toBe('tok123')
     expect(client.hasToken()).toBe(true)
   })
 
@@ -183,7 +183,7 @@ describe('AuthClient 身份与登出', () => {
 
     client.logout()
     expect(client.token()).toBeNull()
-    expect(storage.getItem('qtcloud_account_jwt')).toBeNull()
+    expect(storage.getItem('quanttide-auth-jwt')).toBeNull()
   })
 })
 

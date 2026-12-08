@@ -74,7 +74,7 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
 | `/userinfo` | POST | 改昵称——用 POST 而非 PATCH：传统版 API 网关不支持 PATCH 方法（网关实测报错） |
 | `/oauth/password/change` | POST | JSON `old_password`/`new_password` |
 
-- token 存储：Web 为 localStorage（默认键 `qtcloud_account_jwt`），Flutter 为 SharedPreferences。
+- token 存储：Web 为 localStorage（默认键 `quanttide-auth-jwt`），Flutter 为 SharedPreferences。
 - 失败语义：
   - 服务端错误体字段不统一（OAuth 风格 `error`/`error_description`、网关或框架风格 `message`/`detail`），客户端按此顺序宽容取；都取不到才降级为 `HTTP <status>`。
   - 凭证错误返回 401，**不重试**。登录（`/oauth/token`）的 401 一律提示 `CREDENTIAL_HINT`「账号或密码错误」——provider 返回的是两百多字符的英文 OAuth 原文，不上界面，留在网络面板与日志；其他端点的失败文案依次取 `error_description`/`error`/`message`/`detail`，都无才降级为 `HTTP <status>`。
