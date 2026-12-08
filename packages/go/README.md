@@ -35,3 +35,5 @@ go vet ./...
 ## 版本
 
 新版本发布使用人类 tag `go/vX.Y.Z`；release CI 自动创建 `packages/go/vX.Y.Z` 模块别名。历史 `packages/go/v0.0.1` 保留不变。
+
+**代理收录有延迟**：别名 tag 建好后，`proxy.golang.org` / `goproxy.cn` 仍可能返回 `not found: invalid version: unknown revision`（它们缓存了建 tag 之前的 refs 列表，约半小时量级）。这期间 `GOPROXY=direct` 能拉到，代理侧要等；急着发下游时别只盯着「拉不到」当成 tag 打错。
