@@ -13,6 +13,8 @@ export interface AuthState {
   infoError: string | null
   /** 登录：成功进入登录态并拉账号信息；失败抛 AuthError，由调用方决定怎么显示 */
   login: (username: string, password: string, options?: LoginOptions) => Promise<void>
+  /** 注册：成功即进登录态（包内已写入 token）并拉账号信息；失败抛 AuthError（文案已本地化） */
+  register: (username: string, password: string) => Promise<void>
   /** 退出登录：清本地 token 与账号信息 */
   logout: () => void
   /** 重新拉账号信息（infoError 后重试用） */
@@ -70,6 +72,14 @@ export function AuthProvider({ children, client }: AuthProviderProps) {
     [auth],
   )
 
+  const register = useCallback(
+    async (username: string, password: string) => {
+      await auth.register(username, password)
+      setToken(auth.token())
+    },
+    [auth],
+  )
+
   const logout = useCallback(() => {
     auth.logout()
     setToken(null)
@@ -83,7 +93,7 @@ export function AuthProvider({ children, client }: AuthProviderProps) {
     }
   }, [load, token])
 
-  const value: AuthState = { token, info, infoError, login, logout, reload }
+  const value: AuthState = { token, info, infoError, login, register, logout, reload }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

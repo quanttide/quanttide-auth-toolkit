@@ -35,7 +35,7 @@ function jsonResponse(status: number, body: unknown): Response {
 
 // 受控探针：把登录态摊在 DOM 上，断言只看 state，不引入任何 UI 约定
 function Probe() {
-  const { token, info, infoError, login, logout, reload } = useAuth()
+  const { token, info, infoError, login, register, logout, reload } = useAuth()
   return (
     <div>
       <span data-testid="token">{token ?? 'none'}</span>
@@ -43,6 +43,9 @@ function Probe() {
       <span data-testid="infoError">{infoError ?? 'none'}</span>
       <button type="button" onClick={() => void login('zhangguo', 'secret').catch(() => {})}>
         登录
+      </button>
+      <button type="button" onClick={() => void register('newuser', 'secret123').catch(() => {})}>
+        注册
       </button>
       <button type="button" onClick={logout}>
         退出
@@ -176,6 +179,37 @@ describe('AuthProvider 登录与退出', () => {
     expect(screen.getByTestId('token').textContent).toBe('none')
     expect(screen.getByTestId('nickname').textContent).toBe('none')
     expect(storage.getItem('tok')).toBeNull()
+  })
+})
+
+describe('AuthProvider 注册', () => {
+  it('注册成功：写 token 并进登录态，随后拉到账号信息', async () => {
+    const storage = new MemoryStorage()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(200, { access_token: 'reg-token' }))
+      .mockResolvedValueOnce(jsonResponse(200, USERINFO))
+
+    renderWith(storage)
+    await act(async () => {
+      screen.getByRole('button', { name: '注册' }).click()
+    })
+
+    await waitFor(() => expect(screen.getByTestId('token').textContent).toBe('reg-token'))
+    expect(storage.getItem('quanttide-auth-jwt')).toBe('reg-token')
+    expect(await screen.findByText('量潮同学')).toBeTruthy()
+  })
+
+  it('用户名被占用：错误抛给调用方，状态不变', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(409, { error_description: 'username already registered' }),
+    )
+    renderWith(new MemoryStorage())
+
+    await act(async () => {
+      screen.getByRole('button', { name: '注册' }).click()
+    })
+
+    expect(screen.getByTestId('token').textContent).toBe('none')
   })
 })
 

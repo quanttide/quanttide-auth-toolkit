@@ -154,6 +154,58 @@ describe('AuthClient.login', () => {
   })
 })
 
+describe('AuthClient.register', () => {
+  it('注册成功：写 token 并返回（注册即登录态）', async () => {
+    const storage = new MemoryStorage()
+    const client = new AuthClient({ baseUrl: BASE, storage })
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 'reg-token' }))
+
+    await expect(client.register('newuser', 'secret123')).resolves.toBe('reg-token')
+    expect(storage.getItem('quanttide-auth-jwt')).toBe('reg-token')
+  })
+
+  it('请求走 POST /oauth/register JSON', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+
+    await client.register('newuser', 'secret123')
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toBe(`${BASE}/oauth/register`)
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ username: 'newuser', password: 'secret123' })
+  })
+
+  it('用户名被占用：服务端英文描述本地化', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(409, { error: 'invalid_request', error_description: 'username already registered' }),
+    )
+
+    await expect(client.register('zhangguo', 'secret123')).rejects.toMatchObject({
+      message: '这个用户名已被占用，换一个',
+      status: 409,
+    })
+  })
+
+  it('密码过短：本地化成中文口径', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(400, { error_description: 'password must be at least 6 characters' }),
+    )
+
+    await expect(client.register('zhangguo', '123')).rejects.toMatchObject({ message: '密码至少 6 位' })
+  })
+
+  it('响应缺 access_token：明确报错', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, {}))
+
+    await expect(client.register('zhangguo', 'secret123')).rejects.toMatchObject({
+      message: '注册响应缺少 access_token',
+    })
+  })
+})
+
 describe('AuthClient 身份与登出', () => {
   it('userId：解 JWT payload 取 sub', () => {
     const client = newClient()
