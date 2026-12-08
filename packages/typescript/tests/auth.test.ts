@@ -73,10 +73,14 @@ describe('AuthClient.login', () => {
     expect(String(init?.body)).toContain('grant_type=password')
   })
 
-  it('401：抛出 AuthError，取服务端 error_description，不重试', async () => {
+  it('401：凭证不通过统一提示中文口径（不回显英文 OAuth 原文），不重试', async () => {
     const client = newClient()
     vi.mocked(fetch).mockResolvedValueOnce(
-      jsonResponse(401, { error_description: '账号或密码错误' }),
+      jsonResponse(401, {
+        error: 'invalid_grant',
+        error_description:
+          'The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client',
+      }),
     )
 
     const err = await client.login('u', 'p').catch((e) => e)
@@ -139,13 +143,13 @@ describe('AuthClient.login', () => {
     expect(onRetry).not.toHaveBeenCalled()
   })
 
-  it('服务端返回 message 字段：取它而不是降级成 HTTP 401', async () => {
+  it('非 401 的业务失败：仍取服务端文案（message 字段也能取到）', async () => {
     const client = newClient()
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { message: '用户名或密码错误' }))
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(400, { message: '缺少 username 参数' }))
 
     await expect(client.login('u', 'p')).rejects.toMatchObject({
-      message: '用户名或密码错误',
-      status: 401,
+      message: '缺少 username 参数',
+      status: 400,
     })
   })
 })
