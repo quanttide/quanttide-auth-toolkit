@@ -107,6 +107,44 @@ describe('AuthClient.login', () => {
     await expect(caught).resolves.toMatchObject({ status: 503, waking: true })
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3)
   })
+
+  it('唤醒重试：onRetry 回报进度，页面可提示第 n/N 次', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(504, {}))
+    const seen: Array<{ attempt: number; retries: number }> = []
+
+    const pending = client.login('u', 'p', {
+      onRetry: (info) => seen.push({ attempt: info.attempt, retries: info.retries }),
+    })
+    const caught = pending.catch((e) => e)
+    await vi.advanceTimersByTimeAsync(6000)
+    await caught
+
+    // 三次尝试：前两次失败后各回调一次，第 3 次失败不再重试
+    expect(seen).toEqual([
+      { attempt: 2, retries: 3 },
+      { attempt: 3, retries: 3 },
+    ])
+  })
+
+  it('凭证错误不触发 onRetry', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { error: 'invalid_grant' }))
+    const onRetry = vi.fn()
+
+    await expect(client.login('u', 'p', { onRetry })).rejects.toMatchObject({ status: 401 })
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
+  it('服务端返回 message 字段：取它而不是降级成 HTTP 401', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { message: '用户名或密码错误' }))
+
+    await expect(client.login('u', 'p')).rejects.toMatchObject({
+      message: '用户名或密码错误',
+      status: 401,
+    })
+  })
 })
 
 describe('AuthClient 身份与登出', () => {
@@ -167,9 +205,9 @@ describe('AuthClient 账号信息', () => {
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer t')
   })
 
-  it('未登录调账号接口：抛未登录错误，不发请求', async () => {
+  it('未登录调账号接口：抛未登录错误（带 401）且不发请求', async () => {
     const client = newClient()
-    await expect(client.fetchUserInfo()).rejects.toMatchObject({ message: '未登录' })
+    await expect(client.fetchUserInfo()).rejects.toMatchObject({ message: '未登录', status: 401 })
     expect(vi.mocked(fetch)).not.toHaveBeenCalled()
   })
 
