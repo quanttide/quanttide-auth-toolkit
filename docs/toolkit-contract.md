@@ -77,7 +77,8 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
 - token 存储：Web 为 localStorage（默认键 `qtcloud_account_jwt`），Flutter 为 SharedPreferences。
 - 失败语义：
   - 服务端错误体字段不统一（OAuth 风格 `error`/`error_description`、网关或框架风格 `message`/`detail`），客户端按此顺序宽容取；都取不到才降级为 `HTTP <status>`。
-  - 凭证错误返回 401，**不重试**；网关 502/503/504 属共享 RDS Serverless 冷启动唤醒，客户端自动重试（统一为 3 次 × 3 秒），并提供重试进度回调供页面提示「第 n/N 次」。
+  - 凭证错误返回 401，**不重试**；网关 502/503/504 属共享 RDS Serverless 冷启动唤醒，客户端自动重试（统一为 3 次 × 3 秒）。
+  - 唤醒提示是身份云的交互口径，由客户端包提供：重试中显 `RetryInfo.hint`（已含「第 n/N 次」），耗尽后显 `WAKING_HINT`——各站不再自写文案。
   - 未持有 token 时调账号接口（`/userinfo`、`/oauth/password/change`）直接抛 401「未登录」，不发请求——页面按 401 回登录态即可，无需先判断有无 token。
 - 运维端点（`/admin/*`）不经过客户端，走 FC 直连 + `X-Admin-Token`。
 - TypeScript 实现：`packages/typescript`（npm 包 `quanttide-auth`）。

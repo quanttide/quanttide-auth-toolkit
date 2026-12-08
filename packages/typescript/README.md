@@ -22,10 +22,12 @@ const auth = new AuthClient({ baseUrl: "https://api.quanttide.com/qtcloud-auth" 
 // 登录（502/503/504 冷启动自动唤醒重试，默认 3 次 × 3 秒）
 await auth.login(username, password);
 
-// 唤醒重试用时长：onRetry 回报进度，页面显示「正在唤醒，第 n/N 次」
+// 唤醒重试用时长：onRetry 的 hint 是包生成的成品文案，直接展示即可
 await auth.login(username, password, {
-  onRetry: ({ attempt, retries }) => setHint(`认证服务正在唤醒，第 ${attempt}/${retries} 次重试…`),
+  onRetry: ({ hint }) => setHint(hint),
 });
+// 重试耗尽（err.waking）时的终态提示也用包的口径
+import { WAKING_HINT } from "quanttide-auth";
 
 // 登录态
 auth.hasToken();      // 是否已持有 token

@@ -62,3 +62,25 @@ jobs:
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_API_TOKEN }}
+
+      # 发出去不等于别人装得上：新版本 tarball 在官方 CDN 有数分钟传播延迟，
+      # 这里轮询到 200 才算发布完成，避免使用方 install 时踩 notarget/404。
+      - name: Verify tarball installable
+        working-directory: .
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#typescript/v}"
+          NAME=$(node -p "require('./packages/typescript/package.json').name")
+          URL="https://registry.npmjs.org/${NAME}/-/${NAME}-${VERSION}.tgz"
+          for i in $(seq 1 20); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL")
+            echo "attempt ${i}: ${CODE} ${URL}"
+            if [ "$CODE" = "200" ]; then
+              echo "tarball available"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::tarball 未在 10 分钟内可用，使用方 install 会失败"
+          exit 1

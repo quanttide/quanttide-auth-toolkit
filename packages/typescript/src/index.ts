@@ -8,6 +8,14 @@ const TOKEN_STORAGE_KEY = 'qtcloud_account_jwt'
 const DEFAULT_RETRIES = 3
 const DEFAULT_RETRY_DELAY_MS = 3000
 
+/** 冷启动唤醒的终态提示：重试耗尽后直接展示给用户（各站共用同一句口径） */
+export const WAKING_HINT = '认证服务正在唤醒（首次访问约 1 分钟），请稍后重试'
+
+/** 重试中的进度提示（由包生成，页面不再自己拼 attempt/retries） */
+function retryHint(attempt: number, retries: number): string {
+  return `认证服务正在唤醒（首次访问约 1 分钟），第 ${attempt}/${retries} 次重试…`
+}
+
 type ImportMetaLike = { env?: Record<string, string | undefined> }
 const metaEnv = (import.meta as unknown as ImportMetaLike).env
 
@@ -47,11 +55,12 @@ export interface LoginOptions {
   onRetry?: (info: RetryInfo) => void
 }
 
-/** 唤醒重试进度：即将第 attempt 次尝试（已失败 attempt-1 次），delayMs 后重试 */
+/** 唤醒重试进度：即将第 attempt 次尝试（已失败 attempt-1 次），delayMs 后重试；hint 为可直接展示的文案 */
 export interface RetryInfo {
   attempt: number
   retries: number
   delayMs: number
+  hint: string
 }
 
 export interface AuthClientOptions {
@@ -110,7 +119,7 @@ export class AuthClient {
       } catch (err) {
         lastError = err instanceof AuthError ? err : new AuthError(String(err))
         if (!lastError.waking || attempt === retries) throw lastError
-        options.onRetry?.({ attempt: attempt + 1, retries, delayMs: retryDelayMs })
+        options.onRetry?.({ attempt: attempt + 1, retries, delayMs: retryDelayMs, hint: retryHint(attempt + 1, retries) })
         await sleep(retryDelayMs)
       }
     }
