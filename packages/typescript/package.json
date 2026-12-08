@@ -1,6 +1,6 @@
 {
   "name": "quanttide-auth",
-  "version": "0.1.0-alpha.6",
+  "version": "0.1.0-alpha.7",
   "description": "量潮身份云客户端 TypeScript SDK（登录、token 存储、身份解析、账号信息）",
   "type": "module",
   "main": "./dist/index.js",

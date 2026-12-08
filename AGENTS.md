@@ -23,6 +23,7 @@
 - 失败语义：401 不重试、未持 token 抛 401「未登录」、服务端错误字段宽容读取（`error_description`/`error`/`message`/`detail`）
 - token 存储键 `quanttide-auth-jwt`、baseUrl 的 `VITE_QTCLOUD_AUTH_BASE_URL` 注入约定
 - 注册（`/oauth/register`）与注册失败的本地化口径
+- 长期访问令牌（`/tokens` 的创建/列出/撤销）
 - 登录态在 React 侧的同步（Provider/`useAuth`、401 自动退登录态）——单独成包 `react-quanttide-auth`，依赖语言核心包
 
 ## 流程约束

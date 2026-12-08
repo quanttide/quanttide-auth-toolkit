@@ -32,6 +32,12 @@ import { WAKING_HINT } from "quanttide-auth";
 // 注册（/oauth/register）：成功即写入 token 进登录态，失败文案已本地化
 await auth.register(username, password);
 
+// 长期访问令牌（给浏览器之外的客户端：连接器、Agent、CI）
+const created = await auth.createToken({ name: 'workbuddy 连接器', expiresInDays: 365 })
+created.token // qtpat_… 明文只在这里出现一次
+await auth.listTokens()
+await auth.revokeToken(created.id)
+
 // 登录态
 auth.hasToken();      // 是否已持有 token
 auth.token();         // 本地 token

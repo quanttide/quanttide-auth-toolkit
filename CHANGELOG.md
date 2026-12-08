@@ -1,3 +1,7 @@
+## [0.1.0-alpha.7] - 2026-12-08
+
+- TypeScript 客户端包升 `0.1.0-alpha.7`：新增长期访问令牌的 `createToken` / `listTokens` / `revokeToken`。
+
 ## [0.1.0-alpha.6] - 2026-12-08
 
 - TypeScript 客户端包升 `0.1.0-alpha.6`：新增 `AuthClient.register()`（注册即进登录态，失败文案本地化），站点不再自写注册与报错映射表。
