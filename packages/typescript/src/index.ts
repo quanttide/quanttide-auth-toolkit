@@ -11,6 +11,9 @@ const DEFAULT_RETRY_DELAY_MS = 3000
 /** 冷启动唤醒的终态提示：重试耗尽后直接展示给用户（各站共用同一句口径） */
 export const WAKING_HINT = '认证服务正在唤醒（首次访问约 1 分钟），请稍后重试'
 
+/** 登录凭证不通过的统一提示：服务端返回的是英文 OAuth 原文，不上界面 */
+export const CREDENTIAL_HINT = '账号或密码错误'
+
 /** 重试中的进度提示（由包生成，页面不再自己拼 attempt/retries） */
 function retryHint(attempt: number, retries: number): string {
   return `认证服务正在唤醒（首次访问约 1 分钟），第 ${attempt}/${retries} 次重试…`
@@ -194,6 +197,11 @@ export class AuthClient {
       }),
     })
     if (!resp.ok) {
+      // /oauth/token 的 401 恒为凭证不通过（invalid_grant）：给用户中文口径，
+      // 服务端那段英文 OAuth 原文留在网络面板/日志，不进界面
+      if (resp.status === 401) {
+        throw new AuthError(CREDENTIAL_HINT, 401)
+      }
       throw new AuthError(await errorMessage(resp), resp.status)
     }
     const body = (await resp.json()) as { access_token?: string }

@@ -51,7 +51,7 @@ await auth.changePassword(old, next);      // POST /oauth/password/change
 
 ## 失败语义
 
-- 凭证错误等业务失败：`AuthError`，`status` 携带 HTTP 状态码；`message` 依次取服务端 `error_description`/`error`/`message`/`detail`，都无才降级为 `HTTP <status>`。
+- 凭证错误等业务失败：`AuthError`，`status` 携带 HTTP 状态码。登录 401（凭证不通过）统一提示 `CREDENTIAL_HINT`「账号或密码错误」——服务端返回的是英文 OAuth 原文，不回显到界面；其他端点的失败仍取服务端文案，依次读 `error_description`/`error`/`message`/`detail`，都无才降级为 `HTTP <status>`。
 - 网关 502/503/504：共享 RDS Serverless 冷启动唤醒，`AuthError.waking` 为真，`login` 内部自动重试（可用 `onRetry` 拿进度）。
 - 未持有 token 调账号接口：直接抛 401「未登录」，不发请求——页面判 401 回登录态即可，无需先 `hasToken()`。
 
