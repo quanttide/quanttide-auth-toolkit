@@ -42,6 +42,7 @@ function Mine() {
 | `info` | 账号信息 `sub`/`username`/`email`/`phone`/`nickname` |
 | `infoError` | 账号信息加载失败（非 401，如网关 5xx）：保留登录态，可 `reload()` 重试 |
 | `login(username, password, options?)` | 登录；失败抛 `AuthError` 由调用方显示。`options.onRetry` 可拿唤醒重试进度 |
+| `register(username, password)` | 注册（用户名 3—64 位、密码至少 6 位）：成功即进登录态，失败文案已本地化 |
 | `logout()` | 清本地 token 与账号信息 |
 | `reload()` | 重新拉账号信息 |
 
