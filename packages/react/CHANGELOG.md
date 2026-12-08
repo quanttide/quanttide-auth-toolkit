@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-alpha.2] - 2026-12-08
+
+- 新增 `useAuth().register(username, password)`：注册成功即进登录态并拉账号信息；失败抛 `AuthError`（包内已本地化），站点不再自写注册流程
+- 依赖升 `quanttide-auth@^0.1.0-alpha.6`；测试 10/10
+
 ## [0.1.0-alpha.1] - 2026-12-08
 
 React 绑定层单独成包（框架一套、语言核心一套）：依赖 `quanttide-auth`，Go/Flutter 侧不装。

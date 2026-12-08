@@ -1,6 +1,6 @@
 {
   "name": "react-quanttide-auth",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "量潮身份云的 React 绑定（登录态 Provider 与 useAuth，依赖 quanttide-auth）",
   "type": "module",
   "main": "./dist/index.js",
@@ -31,7 +31,7 @@
     "url": "https://github.com/quanttide/quanttide-auth-toolkit.git"
   },
   "dependencies": {
-    "quanttide-auth": "^0.1.0-alpha.5"
+    "quanttide-auth": "^0.1.0-alpha.6"
   },
   "peerDependencies": {
     "react": ">=18"
