@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### 新增
+
+- `packages/react/`：React 绑定包 `react-quanttide-auth`（`0.1.0-alpha.1`）——`AuthProvider` + `useAuth`，管理登录态装载、`/userinfo` 拉取、401 自动退登录态、登录/退出同步；框架一套、语言核心一套，依赖 `quanttide-auth`，Go/Flutter 侧不装。配套 `release-react.yml`（`react/vX.Y.Z` 触发）。
+
+## [Unreleased]
+
 ### 文档
 
 - 新增 `AGENTS.md` 与 `CONTRIBUTING.md`，确立设计准则「尽可能集中封装，减少整个系统的复用成本，提高系统表现一致性」——两个以上使用方需一致的策略/文案/失败语义/存储约定归包，单站界面留在使用方；出现第二个使用方即判断，不等第三个。

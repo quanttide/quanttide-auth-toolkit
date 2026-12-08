@@ -1,0 +1,48 @@
+{
+  "name": "react-quanttide-auth",
+  "version": "0.1.0-alpha.1",
+  "description": "量潮身份云的 React 绑定（登录态 Provider 与 useAuth，依赖 quanttide-auth）",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "quanttide",
+    "auth",
+    "react"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/quanttide/quanttide-auth-toolkit.git"
+  },
+  "dependencies": {
+    "quanttide-auth": "^0.1.0-alpha.4"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.2.14",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
