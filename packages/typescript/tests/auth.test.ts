@@ -1,0 +1,233 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AuthClient, AuthError } from '../src/index'
+
+const BASE = 'https://api.quanttide.com/qtcloud-auth'
+
+class MemoryStorage implements Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  private map = new Map<string, string>()
+  getItem(key: string): string | null {
+    return this.map.get(key) ?? null
+  }
+  setItem(key: string, value: string): void {
+    this.map.set(key, value)
+  }
+  removeItem(key: string): void {
+    this.map.delete(key)
+  }
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function emptyResponse(status: number): Response {
+  return new Response(null, { status })
+}
+
+function makeJwt(payload: Record<string, unknown>): string {
+  const encode = (obj: Record<string, unknown>) =>
+    btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${encode({ alg: 'HS256' })}.${encode(payload)}.sig`
+}
+
+function newClient(options?: ConstructorParameters<typeof AuthClient>[0]): AuthClient {
+  return new AuthClient({ baseUrl: BASE, storage: new MemoryStorage(), ...options })
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn())
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('AuthClient.login', () => {
+  it('登录成功：token 存入默认键并返回', async () => {
+    const storage = new MemoryStorage()
+    const client = new AuthClient({ baseUrl: BASE, storage })
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 'tok123' }))
+
+    await expect(client.login('zhangguo', 'pw')).resolves.toBe('tok123')
+    expect(storage.getItem('qtcloud_account_jwt')).toBe('tok123')
+    expect(client.hasToken()).toBe(true)
+  })
+
+  it('请求走 /oauth/token 表单格式', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+
+    await client.login('u', 'p')
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe(`${BASE}/oauth/token`)
+    expect(init?.method).toBe('POST')
+    expect(String(init?.headers && (init.headers as Record<string, string>)['Content-Type'])).toBe(
+      'application/x-www-form-urlencoded',
+    )
+    expect(String(init?.body)).toContain('grant_type=password')
+  })
+
+  it('401：抛出 AuthError，取服务端 error_description，不重试', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(401, { error_description: '账号或密码错误' }),
+    )
+
+    const err = await client.login('u', 'p').catch((e) => e)
+    expect(err).toBeInstanceOf(AuthError)
+    expect(err).toMatchObject({ status: 401, message: '账号或密码错误' })
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  })
+
+  it('504 冷启动：自动唤醒重试后成功', async () => {
+    const client = newClient()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(504, { error: 'gateway timeout' }))
+      .mockResolvedValueOnce(jsonResponse(200, { access_token: 'after-wake' }))
+
+    const pending = client.login('u', 'p')
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(pending).resolves.toBe('after-wake')
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
+  })
+
+  it('唤醒重试耗尽：抛出最后一次的 waking 错误', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(503, {}))
+
+    const pending = client.login('u', 'p')
+    const caught = pending.catch((e) => e)
+    await vi.advanceTimersByTimeAsync(6000)
+    await expect(caught).resolves.toMatchObject({ status: 503, waking: true })
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('AuthClient 身份与登出', () => {
+  it('userId：解 JWT payload 取 sub', () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(200, { access_token: makeJwt({ sub: 'zhangguo' }) }),
+    )
+
+    return client.login('u', 'p').then(() => {
+      expect(client.userId()).toBe('zhangguo')
+    })
+  })
+
+  it('userId：无 token 或坏 token 返回 null', () => {
+    const client = newClient()
+    expect(client.userId()).toBeNull()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 'not-a-jwt' }))
+    return client.login('u', 'p').then(() => {
+      expect(client.userId()).toBeNull()
+    })
+  })
+
+  it('logout：清除 token', async () => {
+    const storage = new MemoryStorage()
+    const client = new AuthClient({ baseUrl: BASE, storage })
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+    await client.login('u', 'p')
+
+    client.logout()
+    expect(client.token()).toBeNull()
+    expect(storage.getItem('qtcloud_account_jwt')).toBeNull()
+  })
+})
+
+describe('AuthClient 账号信息', () => {
+  async function login(client: AuthClient): Promise<void> {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+    await client.login('u', 'p')
+  }
+
+  it('fetchUserInfo：Bearer 请求 /userinfo，字段补默认空串', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(200, { sub: 's1', username: 'zhangguo' }),
+    )
+
+    await expect(client.fetchUserInfo()).resolves.toEqual({
+      sub: 's1',
+      username: 'zhangguo',
+      email: '',
+      phone: '',
+      nickname: '',
+    })
+    const [url, init] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toBe(`${BASE}/userinfo`)
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer t')
+  })
+
+  it('未登录调账号接口：抛未登录错误，不发请求', async () => {
+    const client = newClient()
+    await expect(client.fetchUserInfo()).rejects.toMatchObject({ message: '未登录' })
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  })
+
+  it('updateNickname：POST 而非 PATCH（传统网关不支持）', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(emptyResponse(204))
+
+    await client.updateNickname('张果')
+    const [url, init] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toBe(`${BASE}/userinfo`)
+    expect(init?.method).toBe('POST')
+    expect(String(init?.body)).toContain('张果')
+  })
+
+  it('changePassword：POST JSON old_password/new_password', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(emptyResponse(204))
+
+    await client.changePassword('old', 'new')
+    const [url, init] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toBe(`${BASE}/oauth/password/change`)
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ old_password: 'old', new_password: 'new' })
+  })
+
+  it('改密失败：取服务端错误信息', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(400, { error_description: '原密码不正确' }),
+    )
+
+    await expect(client.changePassword('old', 'new')).rejects.toMatchObject({
+      status: 400,
+      message: '原密码不正确',
+    })
+  })
+})
+
+describe('AuthClientOptions', () => {
+  it('自定义 storageKey 与 baseUrl 去尾斜杠', async () => {
+    const storage = new MemoryStorage()
+    const client = new AuthClient({ baseUrl: 'https://x.example.com/', storageKey: 'my_token', storage })
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+
+    await client.login('u', 'p')
+    const [url] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toBe('https://x.example.com/oauth/token')
+    expect(storage.getItem('my_token')).toBe('t')
+  })
+
+  it('AuthError.waking：仅 502/503/504', () => {
+    expect(new AuthError('a', 502).waking).toBe(true)
+    expect(new AuthError('a', 503).waking).toBe(true)
+    expect(new AuthError('a', 504).waking).toBe(true)
+    expect(new AuthError('a', 401).waking).toBe(false)
+    expect(new AuthError('a').waking).toBe(false)
+  })
+})

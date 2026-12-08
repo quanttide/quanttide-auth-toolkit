@@ -63,6 +63,22 @@ toolkit 只提供接口和纯逻辑：
 
 client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token 必须包含 `sub`、`exp`、`iat`、`jti`，可选 `roles` / `permissions`。签发方不得把密钥写入代码或日志。
 
+## 客户端接入
+
+静态站（lite 家族）与客户端（Flutter）是身份 provider 的直接调用方，只走公开端点，不持有任何 secret：
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/oauth/token` | POST | 表单 `grant_type=password` + `username`/`password`，响应 `access_token` |
+| `/userinfo` | GET | Bearer 取账号信息：`sub`/`username`/`email`/`phone`/`nickname` |
+| `/userinfo` | POST | 改昵称——用 POST 而非 PATCH：传统版 API 网关不支持 PATCH 方法（网关实测报错） |
+| `/oauth/password/change` | POST | JSON `old_password`/`new_password` |
+
+- token 存储：Web 为 localStorage（默认键 `qtcloud_account_jwt`），Flutter 为 SharedPreferences。
+- 失败语义：凭证错误返回 401；网关 502/503/504 属共享 RDS Serverless 冷启动唤醒，客户端应自动重试（参考实现 3 次 × 3 秒，各端已统一）。
+- 运维端点（`/admin/*`）不经过客户端，走 FC 直连 + `X-Admin-Token`。
+- TypeScript 实现：`packages/typescript`（npm 包 `quanttide-auth`）。
+
 ## 版本与兼容
 
 Go module 位于 `packages/go`，发布 tag 使用子目录前缀，例如 `packages/go/v0.0.1`。第一版 API 处于 `v0.0.x`，允许小步演进；破坏性变更需更新 docs、示例和接入方。
