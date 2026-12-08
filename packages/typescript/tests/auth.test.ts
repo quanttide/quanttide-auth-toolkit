@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AuthClient, AuthError } from '../src/index'
+import { AuthClient, AuthError, WAKING_HINT } from '../src/index'
 
 const BASE = 'https://api.quanttide.com/qtcloud-auth'
 
@@ -108,23 +108,26 @@ describe('AuthClient.login', () => {
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3)
   })
 
-  it('唤醒重试：onRetry 回报进度，页面可提示第 n/N 次', async () => {
+  it('唤醒重试：onRetry 回报进度与成品文案（含第 n/N 次）', async () => {
     const client = newClient()
     vi.mocked(fetch).mockResolvedValue(jsonResponse(504, {}))
-    const seen: Array<{ attempt: number; retries: number }> = []
+    const seen: Array<{ attempt: number; retries: number; hint: string }> = []
 
     const pending = client.login('u', 'p', {
-      onRetry: (info) => seen.push({ attempt: info.attempt, retries: info.retries }),
+      onRetry: (info) => seen.push(info),
     })
     const caught = pending.catch((e) => e)
     await vi.advanceTimersByTimeAsync(6000)
     await caught
 
     // 三次尝试：前两次失败后各回调一次，第 3 次失败不再重试
-    expect(seen).toEqual([
-      { attempt: 2, retries: 3 },
-      { attempt: 3, retries: 3 },
-    ])
+    expect(seen.map((s) => s.attempt)).toEqual([2, 3])
+    expect(seen[0].hint).toContain('第 2/3 次重试')
+    expect(seen[1].hint).toContain('第 3/3 次重试')
+  })
+
+  it('WAKING_HINT：终态提示口径由包提供（各站共用）', () => {
+    expect(WAKING_HINT).toBe('认证服务正在唤醒（首次访问约 1 分钟），请稍后重试')
   })
 
   it('凭证错误不触发 onRetry', async () => {
