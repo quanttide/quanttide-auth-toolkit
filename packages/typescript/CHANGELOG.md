@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-alpha.6] - 2026-12-08
+
+注册收进包，供各平台上线首屏用：原先量潮课堂 lite 站点内自写一份（直连 `/oauth/register` + 5 条报错映射表）。
+
+- 新增 `AuthClient.register(username, password)`：`POST /oauth/register` JSON，成功即写本地 token（注册即进登录态）并返回 token
+- 注册失败文案本地化：用户名被占用、用户名 3—64 位、密码至少 6 位、邮箱已注册、手机号已注册，五条服务端英文描述翻成中文口径；未知错误保留服务端文案
+- 契约「客户端接入」补 `/oauth/register` 与注册失败口径；测试 24/24
+
 ## [0.1.0-alpha.5] - 2026-12-08
 
 ### 变更

@@ -73,6 +73,7 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
 | `/userinfo` | GET | Bearer 取账号信息：`sub`/`username`/`email`/`phone`/`nickname` |
 | `/userinfo` | POST | 改昵称——用 POST 而非 PATCH：传统版 API 网关不支持 PATCH 方法（网关实测报错） |
 | `/oauth/password/change` | POST | JSON `old_password`/`new_password` |
+| `/oauth/register` | POST | JSON `username`/`password`（用户名 3—64 位、密码至少 6 位），响应 `access_token`：注册即进登录态 |
 
 - token 存储：Web 为 localStorage（默认键 `quanttide-auth-jwt`），Flutter 为 SharedPreferences。
 - 失败语义：
@@ -80,6 +81,7 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
   - 凭证错误返回 401，**不重试**。登录（`/oauth/token`）的 401 一律提示 `CREDENTIAL_HINT`「账号或密码错误」——provider 返回的是两百多字符的英文 OAuth 原文，不上界面，留在网络面板与日志；其他端点的失败文案依次取 `error_description`/`error`/`message`/`detail`，都无才降级为 `HTTP <status>`。
   - 网关 502/503/504 属共享 RDS Serverless 冷启动唤醒，客户端自动重试（统一为 3 次 × 3 秒）。
   - 唤醒提示是身份云的交互口径，由客户端包提供：重试中显 `RetryInfo.hint`（已含「第 n/N 次」），耗尽后显 `WAKING_HINT`——各站不再自写文案。
+  - 注册失败（用户名被占用、用户名长度、密码长度、邮箱/手机号已注册）由客户端按注册口径本地化，站点不再各写映射表。
   - 未持有 token 时调账号接口（`/userinfo`、`/oauth/password/change`）直接抛 401「未登录」，不发请求——页面按 401 回登录态即可，无需先判断有无 token。
 - 运维端点（`/admin/*`）不经过客户端，走 FC 直连 + `X-Admin-Token`。
 - TypeScript 实现：`packages/typescript`（npm 包 `quanttide-auth`）。

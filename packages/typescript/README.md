@@ -29,6 +29,9 @@ await auth.login(username, password, {
 // 重试耗尽（err.waking）时的终态提示也用包的口径
 import { WAKING_HINT } from "quanttide-auth";
 
+// 注册（/oauth/register）：成功即写入 token 进登录态，失败文案已本地化
+await auth.register(username, password);
+
 // 登录态
 auth.hasToken();      // 是否已持有 token
 auth.token();         // 本地 token

@@ -14,6 +14,22 @@ export const WAKING_HINT = '认证服务正在唤醒（首次访问约 1 分钟�
 /** 登录凭证不通过的统一提示：服务端返回的是英文 OAuth 原文，不上界面 */
 export const CREDENTIAL_HINT = '账号或密码错误'
 
+/** 注册失败的常见口径：服务端按校验返回英文描述，这里翻成用户看得懂的话（各站不再各写映射表） */
+const REGISTER_ERRORS: ReadonlyArray<readonly [string, string]> = [
+  ['username already registered', '这个用户名已被占用，换一个'],
+  ['username must be 3-64', '用户名要 3—64 个字符'],
+  ['password must be at least 6', '密码至少 6 位'],
+  ['email already registered', '这个邮箱已注册过'],
+  ['phone already registered', '这个手机号已注册过'],
+]
+
+function localizeRegisterError(message: string): string {
+  for (const [needle, text] of REGISTER_ERRORS) {
+    if (message.includes(needle)) return text
+  }
+  return message
+}
+
 /** 重试中的进度提示（由包生成，页面不再自己拼 attempt/retries） */
 function retryHint(attempt: number, retries: number): string {
   return `认证服务正在唤醒（首次访问约 1 分钟），第 ${attempt}/${retries} 次重试…`
@@ -127,6 +143,27 @@ export class AuthClient {
       }
     }
     throw lastError as AuthError
+  }
+
+  /**
+   * 注册账号（POST /oauth/register，JSON username/password）：用户名 3—64 位、密码至少 6 位。
+   * 成功即写入本地 token 并返回——注册即进登录态；失败文案按注册口径本地化。
+   */
+  async register(username: string, password: string): Promise<string> {
+    const resp = await fetch(`${this.baseUrl}/oauth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(localizeRegisterError(await errorMessage(resp)), resp.status)
+    }
+    const body = (await resp.json()) as { access_token?: string }
+    if (!body.access_token) {
+      throw new AuthError('注册响应缺少 access_token')
+    }
+    this.storage.setItem(this.storageKey, body.access_token)
+    return body.access_token
   }
 
   /** 登出（清除本地 token） */
