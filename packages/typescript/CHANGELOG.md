@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0-alpha.7] - 2026-12-08
+
+长期访问令牌收进包，供账号中心的令牌页与后续连接器共用：
+
+- 新增 `AuthClient.createToken({name, expiresInDays})`：`POST /tokens`，返回明文（只这一次）+ 前缀 + 有效期
+- 新增 `AuthClient.listTokens()`：`GET /tokens`，下划线字段映射成驼峰，已撤销的也在列表里
+- 新增 `AuthClient.revokeToken(id)`：`DELETE /tokens/{id}`，即时生效、重复撤销也算成功
+- 新增类型 `PersonalToken` / `CreatedPersonalToken` / `CreateTokenOptions`；测试 32/32
+
 ## [0.1.0-alpha.6] - 2026-12-08
 
 注册收进包，供各平台上线首屏用：原先量潮课堂 lite 站点内自写一份（直连 `/oauth/register` + 5 条报错映射表）。

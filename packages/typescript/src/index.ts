@@ -82,6 +82,35 @@ export interface RetryInfo {
   hint: string
 }
 
+/** 长期访问令牌（列表项）：不含明文，也不含哈希 */
+export interface PersonalToken {
+  id: string
+  name: string
+  prefix: string
+  createdAt: string
+  expiresAt?: string
+  revokedAt?: string
+  lastUsedAt?: string
+}
+
+/** 新建令牌的返回：token 明文只在这里出现一次，关掉就再也拿不到 */
+export interface CreatedPersonalToken {
+  id: string
+  name: string
+  prefix: string
+  token: string
+  createdAt: string
+  expiresAt?: string
+}
+
+/** 新建令牌的选项 */
+export interface CreateTokenOptions {
+  /** 令牌名，用于辨认（如「workbuddy 连接器」），默认「未命名令牌」 */
+  name?: string
+  /** 有效期天数，0 或不填表示不过期 */
+  expiresInDays?: number
+}
+
 export interface AuthClientOptions {
   /** 身份云地址，默认 DEFAULT_BASE_URL */
   baseUrl?: string
@@ -205,6 +234,75 @@ export class AuthClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+  }
+
+  /**
+   * 创建长期访问令牌（POST /tokens）：给浏览器之外的客户端用（连接器、Agent、CI）。
+   * 明文只在返回值里出现一次，之后只能看到前缀；令牌可随时撤销。
+   */
+  async createToken(options: CreateTokenOptions = {}): Promise<CreatedPersonalToken> {
+    const resp = await this.authedFetch(`${this.baseUrl}/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: options.name ?? '', expires_in_days: options.expiresInDays ?? 0 }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+    const body = (await resp.json()) as {
+      id?: string
+      name?: string
+      prefix?: string
+      token?: string
+      created_at?: string
+      expires_at?: string
+    }
+    if (!body.token) {
+      throw new AuthError('创建令牌的响应缺少 token')
+    }
+    return {
+      id: body.id ?? '',
+      name: body.name ?? '',
+      prefix: body.prefix ?? '',
+      token: body.token,
+      createdAt: body.created_at ?? '',
+      expiresAt: body.expires_at,
+    }
+  }
+
+  /** 列出本人的长期访问令牌（GET /tokens）；按创建时间倒序，已撤销的也在列 */
+  async listTokens(): Promise<PersonalToken[]> {
+    const resp = await this.authedFetch(`${this.baseUrl}/tokens`)
+    if (!resp.ok) {
+      throw new AuthError(await errorMessage(resp), resp.status)
+    }
+    const body = (await resp.json()) as { tokens?: unknown }
+    const rows = Array.isArray(body.tokens) ? body.tokens : []
+    return rows.map((row) => {
+      const t = row as Record<string, unknown>
+      return {
+        id: typeof t.id === 'string' ? t.id : '',
+        name: typeof t.name === 'string' ? t.name : '',
+        prefix: typeof t.prefix === 'string' ? t.prefix : '',
+        createdAt: typeof t.created_at === 'string' ? t.created_at : '',
+        expiresAt: typeof t.expires_at === 'string' ? t.expires_at : undefined,
+        revokedAt: typeof t.revoked_at === 'string' ? t.revoked_at : undefined,
+        lastUsedAt: typeof t.last_used_at === 'string' ? t.last_used_at : undefined,
+      }
+    })
+  }
+
+  /** 撤销长期访问令牌（DELETE /tokens/{id}）：即时生效，重复撤销也算成功 */
+  async revokeToken(id: string): Promise<void> {
+    if (!id) {
+      throw new AuthError('缺少令牌 id')
+    }
+    const resp = await this.authedFetch(`${this.baseUrl}/tokens/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     })
     if (!resp.ok) {
       throw new AuthError(await errorMessage(resp), resp.status)

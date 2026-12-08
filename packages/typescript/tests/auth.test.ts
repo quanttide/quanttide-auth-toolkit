@@ -38,6 +38,13 @@ function newClient(options?: ConstructorParameters<typeof AuthClient>[0]): AuthC
   return new AuthClient({ baseUrl: BASE, storage: new MemoryStorage(), ...options })
 }
 
+// 已登录的客户端：令牌接口都要带 Bearer，先种一个 token
+function newAuthedClient(): AuthClient {
+  const storage = new MemoryStorage()
+  storage.setItem('quanttide-auth-jwt', 'jwt-1')
+  return new AuthClient({ baseUrl: BASE, storage })
+}
+
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn())
   vi.useFakeTimers()
@@ -151,6 +158,100 @@ describe('AuthClient.login', () => {
       message: '缺少 username 参数',
       status: 400,
     })
+  })
+})
+
+describe('AuthClient 长期令牌', () => {
+  it('创建：POST /tokens 带登录态，返回明文并映射字段', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(201, {
+        id: 'p1',
+        name: 'workbuddy 连接器',
+        prefix: 'qtpat_AAAAAAA',
+        token: 'qtpat_AAAAAAAAAAAAAAAA',
+        created_at: '2026-12-08T10:00:00Z',
+        expires_at: '2027-12-08T10:00:00Z',
+      }),
+    )
+
+    const created = await client.createToken({ name: 'workbuddy 连接器', expiresInDays: 365 })
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toBe(`${BASE}/tokens`)
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ name: 'workbuddy 连接器', expires_in_days: 365 })
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer jwt-1')
+    expect(created.token).toBe('qtpat_AAAAAAAAAAAAAAAA')
+    expect(created.createdAt).toBe('2026-12-08T10:00:00Z')
+    expect(created.expiresAt).toBe('2027-12-08T10:00:00Z')
+  })
+
+  it('创建：不填名字与天数时给服务端默认值（空名、0 天）', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(201, { id: 'p1', token: 'qtpat_x' }))
+
+    await client.createToken()
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toEqual({ name: '', expires_in_days: 0 })
+  })
+
+  it('创建：响应缺 token 明确报错', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(201, { id: 'p1' }))
+
+    await expect(client.createToken()).rejects.toMatchObject({ message: '创建令牌的响应缺少 token' })
+  })
+
+  it('列表：把下划线字段映射成驼峰，已撤销的也返回', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(200, {
+        tokens: [
+          { id: 'p1', name: '甲', prefix: 'qtpat_AAA', created_at: 'c1', revoked_at: 'r1' },
+          { id: 'p2', name: '乙', prefix: 'qtpat_BBB', created_at: 'c2', last_used_at: 'u2' },
+        ],
+      }),
+    )
+
+    const tokens = await client.listTokens()
+
+    expect(tokens).toEqual([
+      { id: 'p1', name: '甲', prefix: 'qtpat_AAA', createdAt: 'c1', expiresAt: undefined, revokedAt: 'r1', lastUsedAt: undefined },
+      { id: 'p2', name: '乙', prefix: 'qtpat_BBB', createdAt: 'c2', expiresAt: undefined, revokedAt: undefined, lastUsedAt: 'u2' },
+    ])
+  })
+
+  it('列表：响应缺 tokens 字段时返回空数组', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, {}))
+
+    await expect(client.listTokens()).resolves.toEqual([])
+  })
+
+  it('撤销：DELETE /tokens/{id}，204 视为成功', async () => {
+    const client = newAuthedClient()
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await expect(client.revokeToken('p 1/乱码')).resolves.toBeUndefined()
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toBe(`${BASE}/tokens/p%201%2F%E4%B9%B1%E7%A0%81`)
+    expect(init?.method).toBe('DELETE')
+  })
+
+  it('撤销：缺 id 直接报错，不发请求', async () => {
+    const client = newAuthedClient()
+
+    await expect(client.revokeToken('')).rejects.toMatchObject({ message: '缺少令牌 id' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('未登录：不发请求，抛 401', async () => {
+    const client = new AuthClient({ baseUrl: BASE, storage: new MemoryStorage() })
+
+    await expect(client.listTokens()).rejects.toMatchObject({ message: '未登录', status: 401 })
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 

@@ -73,6 +73,9 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
 | `/userinfo` | GET | Bearer 取账号信息：`sub`/`username`/`email`/`phone`/`nickname` |
 | `/userinfo` | POST | 改昵称——用 POST 而非 PATCH：传统版 API 网关不支持 PATCH 方法（网关实测报错） |
 | `/oauth/password/change` | POST | JSON `old_password`/`new_password` |
+| `/tokens` | POST | JSON `name`/`expires_in_days`（0=不过期）：创建长期访问令牌，明文只返回一次 |
+| `/tokens` | GET | 列出本人令牌（不含明文与哈希），已撤销的也在列 |
+| `/tokens/{id}` | DELETE | 撤销本人令牌，即时生效、重复撤销也算成功 |
 | `/oauth/register` | POST | JSON `username`/`password`（用户名 3—64 位、密码至少 6 位），响应 `access_token`：注册即进登录态 |
 
 - token 存储：Web 为 localStorage（默认键 `quanttide-auth-jwt`），Flutter 为 SharedPreferences。
