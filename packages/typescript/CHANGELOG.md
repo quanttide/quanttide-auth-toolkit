@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### 变更
+
+- token 本地存储键改为 `quanttide-auth-jwt`（原 `qtcloud_account_jwt`）：键名随包名口径，一包一键，不再按站点各起一名（量潮课堂 lite 曾自起 `qtclass_account_jwt`，导致同一包写法不能互用）。升级后用户会掉一次登录态（旧键内容仍留在浏览器里，可手动清）
+
 ## [0.1.0-alpha.4] - 2026-12-08
 
 生产实测：凭证错误时 provider 返回的是两百多字符的英文 OAuth 原文，两个使用方会原样显示给用户。

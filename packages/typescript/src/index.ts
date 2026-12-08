@@ -2,7 +2,7 @@
 // 覆盖身份云公开端点（见 docs/toolkit-contract.md「客户端接入」节）；
 // 运维端点（/admin/*）不经过客户端，不在本包范围。
 
-const TOKEN_STORAGE_KEY = 'qtcloud_account_jwt'
+const TOKEN_STORAGE_KEY = 'quanttide-auth-jwt'
 
 /** 唤醒重试默认值：与 auth lite / auth studio 的参考实现一致（3 次 × 3 秒） */
 const DEFAULT_RETRIES = 3
@@ -69,7 +69,7 @@ export interface RetryInfo {
 export interface AuthClientOptions {
   /** 身份云地址，默认 DEFAULT_BASE_URL */
   baseUrl?: string
-  /** token 本地存储键，默认 qtcloud_account_jwt */
+  /** token 本地存储键，默认 quanttide-auth-jwt */
   storageKey?: string
   /** 存储实现，默认 localStorage（传入可适配非浏览器环境） */
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>

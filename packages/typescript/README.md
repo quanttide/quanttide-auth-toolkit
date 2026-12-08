@@ -46,7 +46,7 @@ await auth.changePassword(old, next);      // POST /oauth/password/change
 | 选项 | 默认 | 说明 |
 |------|------|------|
 | `baseUrl` | 构建注入 `VITE_QTCLOUD_AUTH_BASE_URL`，缺省 `http://localhost:8080` | 身份云地址 |
-| `storageKey` | `qtcloud_account_jwt` | token 本地存储键 |
+| `storageKey` | `quanttide-auth-jwt` | token 本地存储键 |
 | `storage` | `localStorage` | 存储实现，非浏览器环境传入同接口对象 |
 
 ## 失败语义
