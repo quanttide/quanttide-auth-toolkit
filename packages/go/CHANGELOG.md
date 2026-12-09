@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
+首个正式版，包内容与 `0.1.0-alpha.2` 一致，无新增变更。`pkg/identity` 回查与六个基础包（jwks、tokenverify、middleware、rbac、owner、servicetoken）自本版起按正式版维护。
+
 ## [0.1.0-alpha.2] - 2026-12-08
 
 - 新增 `pkg/identity`：回查身份云 `/userinfo` 的客户端（`Client` / `New` / `Bearer` / `User`）
