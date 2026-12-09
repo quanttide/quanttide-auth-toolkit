@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-08
+
+- 新增 `pkg/identity`：回查身份云 `/userinfo` 的客户端（`Client` / `New` / `Bearer` / `User`）
+  - 同时覆盖登录态 JWT 与长期令牌（`qtpat_`）；长期令牌无签名可验，回查是唯一路径
+  - 失败语义四类，用 `errors.Is` 判断：`ErrUnauthorized`、`ErrTokenRevoked`、`ErrTokenExpired`、`ErrUpstream`；原始错误码用 `errors.As` 取 `*Error`
+  - 不做缓存（撤销要即时生效）、不提供中间件（401/502 对外口径归使用方）、不替使用方裁剪身份字段
+  - 无凭据不发请求；`sub` 为空判上游异常，不放行
+- README 补「两条接入路线」：回查为默认，本地验签只覆盖 JWT
+
+## [0.1.0-alpha.1] - 2026-12-08
+
+首个 `go/v*` 人类 tag 版本。代码内容与 `packages/go/v0.0.1` 一致（API 无变化），差别在发布机制：
+
+- 引入人类 tag 线：推 `go/vX.Y.Z` 后，`release-go` 工作流跑质量闸（build / vet / test）并自动创建 `packages/go/vX.Y.Z` 模块别名 tag；历史 `packages/go/v0.0.1` 保留不变。
+- 许可与发布工作流对齐（`1c7d03f`）。
+
+六包内容（jwks、tokenverify、middleware、rbac、owner、servicetoken）见 0.0.1 一节。
+
 ## [0.0.1] - 2026-09-13
 
 - 初始化 `pkg/jwks`：静态 JWK/JWKS、RSA 公钥 PEM 解析与远程 JWKS 缓存。
