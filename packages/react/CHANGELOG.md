@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.0] - 2026-12-09
+
+首个正式版，包内容与 `0.1.0-alpha.2` 一致，无新增变更。`AuthProvider`、`useAuth`（含 `register`）与可注入 `client` 自本版起按正式版维护。
+
 ## [0.1.0-alpha.2] - 2026-12-08
 
 - 新增 `useAuth().register(username, password)`：注册成功即进登录态并拉账号信息；失败抛 `AuthError`（包内已本地化），站点不再自写注册流程
