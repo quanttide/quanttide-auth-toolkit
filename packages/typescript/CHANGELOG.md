@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0-beta.1] - 2026-12-13
+## [0.1.0-alpha.8] - 2026-12-13
 
 - `UserInfo` 补 `email_verified`、`is_active`、`updated_at`；解析缺 `is_active` 时按启用处理。
 - 新增 `sendEmailCode()` 与 `verifyEmail(code)`：对应 `POST /oauth/email/send` 与 `POST /oauth/email/verify`，只走登录态，收件地址由服务端取。
