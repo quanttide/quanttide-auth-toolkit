@@ -2,11 +2,11 @@
 
 场景：你有一个能跑的 Go HTTP 服务，请求上带着 `Authorization: Bearer <token>`，服务需要知道「这个请求是谁」。装包、照抄下一节那份文件，`/me` 就能回出账号。
 
-模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，模块自身要求 `go 1.26.4`。
+模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，模块自身要求 `go 1.26.4`：业务仓 `go.mod` 的 `go` 指令也要不低于 `1.26.4`——低于它时 `go` 命令不会自动升 toolchain，直接报 `module ... requires go >= 1.26.4`。
 
 ## 最小接法：一个文件
 
-放到任何位置编译即通，没有业务侧自造的符号：
+放到任何位置编译即通（前提是上一行的 Go 版本），没有业务侧自造的符号：
 
 ```go
 package main
@@ -24,7 +24,7 @@ import (
 
 func main() {
 	// 身份云是 API 网关下的 /qtcloud-auth
-	auth := identity.New(strings.TrimRight(os.Getenv("MY_API_BASE_URL"), "/") + "/qtcloud-auth")
+	auth := identity.New(strings.TrimRight(os.Getenv("AUTH_API_BASE_URL"), "/") + "/qtcloud-auth")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
@@ -58,11 +58,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 ```
 
-跑起来后：
+跑起来后（令牌由身份云发：网页登录后拿到的 JWT，或 `qtpat_` 前缀的长期令牌，后者在身份云 `/tokens` 上创建——本机试手先建一个长期令牌最省事）：
 
 ```bash
-MY_API_BASE_URL=https://api.quanttide.com go run .
-curl -H "Authorization: Bearer $TOKEN" localhost:8080/me
+AUTH_API_BASE_URL=https://api.quanttide.com go run .
+curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 ```
 
 `writeAuthError` 是默认模板，照着用即可；既有几个业务仓的写法与它不同（为了兼容已经发出去的客户端），差异列在附录 A，不影响新服务。
@@ -98,25 +98,21 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.0
 
 ### 第一步 从 API base 派生身份云 base
 
-业务云的 API 网关基址放在一个环境变量里，身份云是它下面的 `/qtcloud-auth`：
-
-| 仓 | 环境变量 | 默认值 |
-|----|----------|--------|
-| qtclass | `QTCLASS_API_BASE_URL` | `https://api.quanttide.com` |
-| qtadmin | `QTADMIN_API_BASE_URL` | `https://api.quanttide.com` |
-| qtconsult | `QTCONSULT_API_BASE_URL` | `https://api.quanttide.com` |
-| qtdata | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） | 同上 |
-
-放进自己的 `Config`，派生方法四个仓写法一样：
+业务云的 API 网关基址放一个环境变量，身份云是它下面的 `/qtcloud-auth`。四个仓都叫 `<仓名大写>_API_BASE_URL`，新服务沿这个规律起名，本文示例统一用 `AUTH_API_BASE_URL`，默认值取 `https://api.quanttide.com`（四仓的具体变量名见附录 A）：
 
 ```go
+// Config 业务服务的网关配置
+type Config struct {
+	APIBaseURL string // 例：https://api.quanttide.com
+}
+
 // AuthBase 身份云上游基址（qtcloud-auth，本服务唯一允许的上游依赖）
 func (c *Config) AuthBase() string {
 	return strings.TrimRight(c.APIBaseURL, "/") + "/qtcloud-auth"
 }
 ```
 
-先 `TrimRight` 再拼，是因为有人会把变量写成带尾斜杠的形式，直接拼接会拼出 `//qtcloud-auth`。
+`APIBaseURL` 从环境变量读进来（前面的最小示例为了少一层直接读了 `os.Getenv`，接进真实服务时收进结构体）。先 `TrimRight` 再拼，是因为有人会把变量写成带尾斜杠的形式，直接拼接会拼出 `//qtcloud-auth`。
 
 ### 第二步 建客户端
 
@@ -135,7 +131,20 @@ auth.HTTPClient = &http.Client{Timeout: 15 * time.Second}
 
 ### 第三步 handler 里回查
 
-见开头那份文件：`Authorization` 头原样交给 `UserInfo`，不在业务侧拆 token。包里发生的事：
+与开头那份文件里的 `GET /me` 是同一段，配合五步读法单列一次：
+
+```go
+mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
+	user, err := auth.UserInfo(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, user)
+})
+```
+
+`Authorization` 头原样交给 `UserInfo`，不在业务侧拆 token。包里发生的事：
 
 - 用 `identity.Bearer` 取令牌：只认 `Bearer` 方案，大小写不敏感，取空直接 `ErrUnauthorized`，**不发请求**；
 - 发 `GET <base>/userinfo`，头是 `Authorization: Bearer <token>`，响应体最多读 1 MB；
@@ -242,7 +251,9 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 }))
 ```
 
-`RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`，checker 报错给 500，不通过给 403。这两个中间件目前没有业务仓在用，接入前先读源码确认失败口径与本服务一致。
+`RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
+
+失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体都是一层 `{"error":"..."}`，跟前面默认模板的两层体不一样，接进来要跟自己的对外口径对齐（在外层包一层再改写即可）。这两个中间件目前没有业务仓在用。
 
 ## 单测：本地没有身份云就跑假服务
 
@@ -297,7 +308,7 @@ func TestUserInfo(t *testing.T) {
 | 现象 | 原因 | 处理 |
 |------|------|------|
 | `go get` 报 `unknown revision` 或拉不到版本 | 代理缓存了建 tag 之前的 refs | `GOPROXY=direct` 拉，或等半小时；别当成 tag 打错 |
-| `go` 报模块要求更高版本 | 本模块 `go 1.26.4` | 升业务仓 `go` 指令 |
+| `go` 报模块要求更高版本 | 本模块 `go 1.26.4`，而业务仓 `go` 指令更低时工具链不会自动升级 | 把业务仓 `go.mod` 的 `go` 指令提到 `1.26.4`（或加 `toolchain go1.26.4`） |
 | 所有受保护请求 401 | `Authorization` 头没转发，或不是 Bearer 方案 | handler 里原样传 `r.Header.Get("Authorization")` |
 | 401，但用户说刚登录 | 长期令牌被撤销或过期 | `errors.As` 取 `*identity.Error` 看 `Code`；这两类该提示重建令牌 |
 | 502 集中在冷启动第一个请求 | 默认 5 秒超时不够首次 TLS 握手 | 注入 15 秒客户端（判据见第二步） |
@@ -308,13 +319,15 @@ func TestUserInfo(t *testing.T) {
 
 已经接入的仓：
 
-| 仓 | 用的包 | 干什么 | pin 的版本 |
-|----|--------|--------|------------|
-| qtclass | `pkg/identity` | `/me` 回查账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `v0.1.0-alpha.2` |
-| qtadmin | `pkg/identity` | `/me` 回查账号；注入 15 秒超时客户端 | `v0.1.0-alpha.2` |
-| qtconsult | `pkg/identity` | 认领与实施反馈共用一个客户端，`sub` 当认领人 | `v0.1.0-alpha.2` |
-| qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `v0.1.0` |
-| qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | `v0.0.1` |
+| 仓 | 用的包 | 干什么 | 网关环境变量 | pin 的版本 |
+|----|--------|--------|--------------|------------|
+| qtclass | `pkg/identity` | `/me` 回查账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `QTCLASS_API_BASE_URL` | `v0.1.0-alpha.2` |
+| qtadmin | `pkg/identity` | `/me` 回查账号；注入 15 秒超时客户端 | `QTADMIN_API_BASE_URL` | `v0.1.0-alpha.2` |
+| qtconsult | `pkg/identity` | 认领与实施反馈共用一个客户端，`sub` 当认领人 | `QTCONSULT_API_BASE_URL` | `v0.1.0-alpha.2` |
+| qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） | `v0.1.0` |
+| qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — | `v0.0.1` |
+
+四仓的网关基址默认值都是 `https://api.quanttide.com`。
 
 `pkg/middleware`、`pkg/rbac`、`pkg/owner` 目前没有业务仓在用，只有 `examples/http-server` 演示。
 
