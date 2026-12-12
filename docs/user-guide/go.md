@@ -60,16 +60,16 @@ curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 新服务照抄这个版本：
 
 ```bash
-go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.0
+go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1-alpha.1
 ```
 
 `go.mod` 里落成（`require` 与 `go get` 的版本号都不带 `v` 前缀）：
 
 ```
-require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.0
+require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.1
 ```
 
-`v0.1.0` 与 `v0.1.0-alpha.2` 包内容一致，差别只在发布机制（人类 tag 与模块别名 tag）。只有要和老版本对齐时才需要比具体版本号，现有各仓 pin 的版本列在附录 A。
+`v0.1.1-alpha.1` 起才有 `identity.HTTPError` / `WriteHTTPError`；`v0.1.0` 及更早只给四类错误语义，映射得自己写。当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓 pin 的版本列在附录 A——都还没升到这一版。
 
 ## 两条路线怎么选
 
@@ -302,7 +302,7 @@ func TestUserInfo(t *testing.T) {
 | qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） | `v0.1.0` |
 | qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — | `v0.0.1` |
 
-四仓的网关基址默认值都是 `https://api.quanttide.com`。除上表外，各仓与本页默认写法的具体差别：
+四仓的网关基址默认值都是 `https://api.quanttide.com`。上表四行都还停在 `v0.1.1-alpha.1` 之前，也就是说它们手上的包里没有 `HTTPError` / `WriteHTTPError`，映射仍各自写着（差异见下面两张表）。除上表外，各仓与本页默认写法的具体差别：
 
 - 客户端超时：四仓都用默认 5 秒；qtadmin 在首次上线时碰上冷启动第一个请求 502，之后改成注入 15 秒客户端。
 - `/me` 写回：qtclass、qtadmin 直接 `writeJSON(w, http.StatusOK, user)`，不裁剪字段。
@@ -332,5 +332,7 @@ func TestUserInfo(t *testing.T) {
 ## 附录 B 版本与升级
 
 - 新版本发布用人类 tag `go/vX.Y.Z`；CI 跑 build / vet / test 后自动建 `packages/go/vX.Y.Z` 模块别名 tag；
+- 预发布（`-alpha.N` / `-beta.N`）同样走这条线：人类 tag 与别名 tag 都推，`go get` 能直接拉到，不需要等正式版；
+- 新代码一律先进预发布，正式版只收口（不装新代码）；
 - alpha/beta 阶段允许破坏性变更，升级前读 CHANGELOG 的失败语义段；
 - 失败语义、端点、存储约定变更会在同一次提交内同步 `docs/toolkit-contract.md`，两者不一致时以契约文档为准。
