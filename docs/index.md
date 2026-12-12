@@ -11,6 +11,8 @@
 ### API 参考
 
 - [Go API 参考](api-references/go.md) —— `packages/go` 各包的函数签名、结构体字段、错误码与对外失败语义
+- [TypeScript API 参考](api-references/typescript.md) —— `quanttide-auth` 的类、方法、类型与失败语义
+- [React API 参考](api-references/react.md) —— `react-quanttide-auth` 的 Provider、useAuth 与登录态约定
 
 ### 开发指南
 

@@ -45,6 +45,8 @@ auth.userId(); // 解 JWT 取 sub
 ## 参考文档
 
 - [Go API 参考](docs/api-references/go.md)
+- [TypeScript API 参考](docs/api-references/typescript.md)
+- [React API 参考](docs/api-references/react.md)
 - [概念](docs/dev-guide/concepts.md)
 
 ## 发布

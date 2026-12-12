@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 新增 `api-references/typescript.md` 与 `api-references/react.md`：补齐 `quanttide-auth`、`react-quanttide-auth` 的类、方法、类型、失败语义与端点映射。
+
 ## [0.1.0-beta.1] - 2026-12-12
 
 ### 变更

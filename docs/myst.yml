@@ -15,6 +15,8 @@ project:
     - title: API 参考
       children:
         - file: api-references/go.md
+        - file: api-references/typescript.md
+        - file: api-references/react.md
     - title: 开发指南
       children:
         - file: dev-guide/concepts.md
