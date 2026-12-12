@@ -7,11 +7,9 @@ project:
     - title: 用户指南
       children:
         - file: user-guide/index.md
-        - title: Go 接入指南
-          children:
-            - file: user-guide/install.md
-            - file: user-guide/remote-verify.md
-            - file: user-guide/local-verify.md
+        - file: user-guide/install.md
+        - file: user-guide/remote-verify.md
+        - file: user-guide/local-verify.md
     - title: API 参考
       children:
         - file: api-references/go.md
