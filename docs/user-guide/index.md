@@ -6,7 +6,7 @@
 
 | 校验方式 | 用哪个包 | 什么时候用 | 现在谁在用 |
 |------|----------|------------|------------|
-| 远程校验 `GET /userinfo` | `pkg/identity` | 默认。登录态 JWT 与不透明长期令牌（`qtpat_`）通吃；长期令牌没有签名可验，只有这条路 | qtclass、qtadmin、qtconsult、qtdata |
+| 远程校验 `GET /userinfo` | `pkg/identity` | 默认。登录态 JWT 与不透明长期令牌（`qtpat_`）通吃；长期令牌没有签名可验，只有这一种校验方式可行 | qtclass、qtadmin、qtconsult、qtdata |
 | 本地校验 | `pkg/tokenverify` + `pkg/jwks` | 手里有密钥或公钥、只接 JWT、愿意省掉一跳 | qtcloud-pay（HS256 服务间令牌） |
 
 两种校验方式并列，不互相封装：不要在上层再造一个「统一 Verifier」。

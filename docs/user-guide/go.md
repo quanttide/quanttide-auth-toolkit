@@ -252,7 +252,7 @@ token, err := signer.Sign(subject, time.Hour,
 
 签出来的是 HS256 JWT，claims 为 `iss` / `sub` / `aud` / `exp` / `iat` / `jti`，`roles` 与 `permissions` 可选；输入为空（secret、subject、ttl）时 `Sign` 报 `ErrInvalidInput`。
 
-`pkg/middleware` 是把这条路挂到 `net/http` 上的组合：
+`pkg/middleware` 把本地校验挂到 `net/http` 上：
 
 ```go
 handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
