@@ -1,12 +1,12 @@
 # Go 接入指南
 
-场景：你有一个能跑的 Go HTTP 服务，请求上带着 `Authorization: Bearer <token>`，服务需要知道「这个请求是谁」。装包、照抄下一节那份文件，`/me` 就能回出账号。
+你的服务现在自己解 token、自己维护管理员名单，每接一个新业务云就抄一遍。这个包把这部分收走：请求进来，一次回查身份云，拿到 `sub` 和 `role`，业务侧只做三件事——认人、判权、映错。
 
-模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，模块自身要求 `go 1.26.4`：业务仓 `go.mod` 的 `go` 指令也要不低于 `1.26.4`——低于它时 `go` 命令不会自动升 toolchain，直接报 `module ... requires go >= 1.26.4`。
+前提是一个能跑的 Go 服务，请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。
 
 ## 最小接法：一个文件
 
-放到任何位置编译即通（前提是上一行的 Go 版本），没有业务侧自造的符号：
+放到任何位置编译即通（Go 版本门槛见下一节「装」），没有业务侧自造的符号：
 
 ```go
 package main
@@ -68,6 +68,8 @@ curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 `writeAuthError` 是默认模板，照着用即可；既有几个业务仓的写法与它不同（为了兼容已经发出去的客户端），差异列在附录 A，不影响新服务。
 
 ## 装
+
+模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，要求 `go 1.26.4`：业务仓 `go.mod` 的 `go` 指令也要不低于它，低于时不会自动升 toolchain，直接报 `requires go >= 1.26.4`。
 
 新服务照抄这个版本：
 
