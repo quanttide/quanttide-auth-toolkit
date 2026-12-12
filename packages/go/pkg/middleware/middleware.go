@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/rbac"
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/tokenverify"
 )
@@ -40,12 +41,12 @@ func RequireAuth(verifier Verifier) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token := bearerToken(r)
 			if token == "" || verifier == nil {
-				writeError(w, http.StatusUnauthorized, "unauthorized")
+				writeError(w, http.StatusUnauthorized, "unauthorized", identity.ChallengeNoCredentials)
 				return
 			}
 			claims, err := verifier.Verify(r.Context(), token)
 			if err != nil {
-				writeError(w, http.StatusUnauthorized, "unauthorized")
+				writeError(w, http.StatusUnauthorized, "unauthorized", identity.ChallengeInvalidToken)
 				return
 			}
 			id := Identity{
@@ -65,7 +66,7 @@ func RequirePermission(checker rbac.PermissionChecker, permission string) func(h
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			id, ok := FromContext(r.Context())
 			if !ok {
-				writeError(w, http.StatusUnauthorized, "unauthorized")
+				writeError(w, http.StatusUnauthorized, "unauthorized", identity.ChallengeNoCredentials)
 				return
 			}
 			if rbac.HasAny(id.Permissions, permission) {
@@ -73,16 +74,16 @@ func RequirePermission(checker rbac.PermissionChecker, permission string) func(h
 				return
 			}
 			if checker == nil {
-				writeError(w, http.StatusForbidden, "forbidden")
+				writeError(w, http.StatusForbidden, "forbidden", identity.ChallengeInsufficientScope)
 				return
 			}
 			allowed, err := checker.HasPermission(r.Context(), id.Subject, permission)
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "permission lookup failed")
+				writeError(w, http.StatusInternalServerError, "permission lookup failed", "")
 				return
 			}
 			if !allowed {
-				writeError(w, http.StatusForbidden, "forbidden")
+				writeError(w, http.StatusForbidden, "forbidden", identity.ChallengeInsufficientScope)
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -99,7 +100,12 @@ func bearerToken(r *http.Request) string {
 	return strings.TrimSpace(r.Header.Get("X-Service-Token"))
 }
 
-func writeError(w http.ResponseWriter, status int, message string) {
+// writeError 写出一层的 {"error":"..."} 响应；challenge 非空时补上
+// WWW-Authenticate（RFC 6750 §3：401/403 必须带）。
+func writeError(w http.ResponseWriter, status int, message, challenge string) {
+	if challenge != "" {
+		w.Header().Set("WWW-Authenticate", challenge)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})

@@ -58,3 +58,51 @@ func TestWriteHTTPError(t *testing.T) {
 		t.Fatalf("body = %s", rec.Body.String())
 	}
 }
+
+func TestWWWAuthenticate(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"缺凭据", &Error{Kind: ErrUnauthorized}, ChallengeNoCredentials},
+		{"上游回 401", &Error{Kind: ErrUnauthorized, Status: http.StatusUnauthorized}, ChallengeInvalidToken},
+		{"撤销", ErrTokenRevoked, ChallengeRevoked},
+		{"过期", &Error{Kind: ErrTokenExpired, Status: http.StatusUnauthorized}, ChallengeExpired},
+		{"上游故障不是挑战", ErrUpstream, ""},
+		{"未知错误不是挑战", errors.New("boom"), ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := WWWAuthenticate(tc.err); got != tc.want {
+				t.Fatalf("WWWAuthenticate(%v) = %q, want %q", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestWriteHTTPErrorSetsChallenge(t *testing.T) {
+	cases := []struct {
+		name      string
+		err       error
+		wantCode  int
+		wantAuthz string
+	}{
+		{"裸 ErrUnauthorized 当无效凭据", ErrUnauthorized, http.StatusUnauthorized, ChallengeInvalidToken},
+		{"缺凭据", &Error{Kind: ErrUnauthorized}, http.StatusUnauthorized, ChallengeNoCredentials},
+		{"过期", ErrTokenExpired, http.StatusUnauthorized, ChallengeExpired},
+		{"上游故障", ErrUpstream, http.StatusBadGateway, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			WriteHTTPError(rec, tc.err)
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.wantCode)
+			}
+			if got := rec.Header().Get("WWW-Authenticate"); got != tc.wantAuthz {
+				t.Fatalf("WWW-Authenticate = %q, want %q", got, tc.wantAuthz)
+			}
+		})
+	}
+}
