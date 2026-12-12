@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.0-beta.2] - 2026-12-13
+
+- 覆盖 `0.1.0-beta.1`：那一版误发（不按预发布递进规则，从 `alpha.7` 直接跳 `beta.1`），本版按 `beta` 序列重发，内容与 `0.1.0-alpha.8` 一致——`UserInfo` 补 `email_verified` / `is_active` / `updated_at`，新增 `sendEmailCode()` / `verifyEmail(code)`，`DISABLED_HINT` 本地化停用提示。
+
 ## [0.1.0-alpha.8] - 2026-12-13
 
 - `UserInfo` 补 `email_verified`、`is_active`、`updated_at`；解析缺 `is_active` 时按启用处理。
