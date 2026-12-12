@@ -1,6 +1,6 @@
-# 本地验签
+# 本地校验
 
-只在「手里已有密钥或公钥、且只接 JWT」时才用本地验签。请求上可能带 `qtpat_` 开头的 PAT 时改用[远程校验](remote-verify.md)——那是不透明串，本地没有签可验。
+只在「手里已有密钥或公钥、且只接 JWT」时才用本地校验。请求上可能带 `qtpat_` 开头的 PAT 时改用[远程校验](remote-verify.md)——那是不透明串，本地没有签可验。
 
 ## 配置验签
 
@@ -43,7 +43,7 @@ if err != nil {
 // claims.Subject 是用户标识；Roles / Permissions 是令牌自带的授权；Raw 是未标准化的原始 claims
 ```
 
-`tokenverify.Config` 的字段与取值见 [API 参考的 `Config`](../api-references/go.md#config)。要点：RS256 的 `StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`；`Issuer` / `Audience` 非空才校验；`Now` 用于注入测试时钟。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是远程校验作默认的原因之一。
+`tokenverify.Config` 的字段与取值见 [API 参考的 `Config`](../api-references/go.md#config)。要点：RS256 的 `StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`；`Issuer` / `Audience` 非空才校验；`Now` 用于注入测试时钟。身份云当前没有发布 JWKS，走本地校验就得人工分发公钥 PEM——这也是远程校验作默认的原因之一。
 
 ## 签发服务间令牌
 
@@ -61,7 +61,7 @@ token, err := signer.Sign(subject, time.Hour,
 
 ## 挂到 HTTP 中间件
 
-`pkg/middleware` 把本地验签挂到 `net/http` 上：
+`pkg/middleware` 把本地校验挂到 `net/http` 上：
 
 ```go
 handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -72,5 +72,5 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的：无令牌或验签失败 401，权限不够 403，checker 自己报错 500；401/403 同样带 `WWW-Authenticate`。响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——远程校验与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。逐项状态码与响应体见 [API 参考的中间件失败口径](../api-references/go.md#pkgmiddleware)。
+失败口径是现成的：无令牌或验签失败 401，权限不够 403，checker 自己报错 500；401/403 同样带 `WWW-Authenticate`。响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——远程校验与本地校验各有自己的对外口径，选一套即可，混用就在外层改写一次。逐项状态码与响应体见 [API 参考的中间件失败口径](../api-references/go.md#pkgmiddleware)。
 

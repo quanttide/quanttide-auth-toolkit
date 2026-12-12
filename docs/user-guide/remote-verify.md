@@ -52,7 +52,7 @@ curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 
 错误响应不用自己拼：`identity.WriteHTTPError(w, err)` 写出 `{"error":{"code":"token_revoked","message":"令牌已撤销，请重新创建"}}`，并给 401 补上 `WWW-Authenticate`。状态码、code、挑战头都由包里定，详见第四步。要保留自己的响应体形状（比如一层的 `{"error":"..."}`），改调 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染。
 
-上面就是全部接线。下面把这五步拆开。
+上面就是全部接入代码。下面把这五步拆开。
 
 ## 第一步 从 API base 派生身份云 base
 
@@ -79,7 +79,7 @@ auth := identity.New(authBase)
 auth.HTTPClient = &http.Client{Timeout: 15 * time.Second}
 ```
 
-## 第三步 handler 里做 userinfo 校验
+## 第三步 handler 里做远程校验
 
 ```go
 mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +96,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 - 用 `identity.Bearer` 取令牌：只认 `Bearer` 方案，大小写不敏感，取空直接 `ErrUnauthorized`，**不发请求**；
 - 发 `GET <base>/userinfo`，头是 `Authorization: Bearer <token>`，响应体最多读 1 MB；
-- 不做缓存：撤销要即时生效，所以每个受保护请求都要做一次 userinfo 校验（暖机后毫秒级）；
+- 不做缓存：撤销要即时生效，所以每个受保护请求都要做一次远程校验（暖机后毫秒级）；
 - 200 且 `sub` 非空才算成功。`sub` 空按上游异常处理（`ErrUpstream`），不拿用户名当主键，也不放行；
 - `ctx` 用 `r.Context()`，客户端断开时上游请求一起取消。
 
