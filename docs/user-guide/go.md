@@ -188,42 +188,62 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 ## 路线二：本地验签
 
-只在「手里已有密钥或公钥、且只接 JWT」时走这条路。验签用 `tokenverify`：
+只在「手里已有密钥或公钥、且只接 JWT」时走这条路。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
 
 ```go
+var (
+	// HS256 服务间令牌的共享密钥，与签发方是同一串；只验 RS256 时可留空
+	hmacSecret = os.Getenv("SERVICE_TOKEN_SECRET")
+	// RS256 身份云公钥，PEM 全文（含 BEGIN / END 两行）
+	authPublicPEM = os.Getenv("AUTH_JWT_PUBLIC_PEM")
+	// iss / aud：留空则不校验，填身份云对外根 URL 与本服务标识
+	issuer   = os.Getenv("AUTH_ISSUER")      // 例：https://auth.cloud.quanttide.com
+	audience = os.Getenv("SERVICE_AUDIENCE") // 例：mpay
+)
+
 verifier, err := tokenverify.New(tokenverify.Config{
-	HMACSecret:      secretKey,
-	StaticPublicJWK: authPublicJWK,
+	HMACSecret:      hmacSecret,
 	StaticPublicPEM: authPublicPEM,
 	Issuer:          issuer,
 	Audience:        audience,
 })
+if err != nil {
+	return err // 公钥解析不了在这里就报，不必等到第一个请求
+}
 
-claims, err := verifier.Verify(ctx, raw)
+raw, err := identity.Bearer(r.Header.Get("Authorization")) // 剥 Bearer 前缀；Verify 自己也认裸 token
+if err != nil {
+	identity.WriteHTTPError(w, err) // 没带凭据 → 401 authorization_required
+	return
+}
+
+claims, err := verifier.Verify(r.Context(), raw)
 if err != nil {
 	if errors.Is(err, tokenverify.ErrExpiredToken) {
-		return nil, ErrExpiredToken // 业务侧自己的错误
+		return nil, errTokenExpired // 业务侧自己定义的错误，过期提示重新登录
 	}
-	return nil, ErrInvalidToken
+	return nil, errInvalidToken
 }
+// claims.Subject 是用户标识；Roles / Permissions 是令牌自带的授权；Raw 是未标准化的原始 claims
 ```
 
-`tokenverify.Config` 字段：
+`tokenverify.Config` 字段（全为 `string`，`Now` 除外）：
 
-| 字段 | 用途 |
-|------|------|
-| `HMACSecret` | HS256 共享密钥 |
-| `StaticPublicJWK` / `StaticPublicPEM` | RS256 静态公钥，二选一 |
-| `JWKSURL` / `JWKSCacheTTL` | 远程 JWKS 地址与缓存时长，`JWKSCacheTTL` 不填（`<= 0`）时按 5 分钟 |
-| `Issuer` / `Audience` | 非空则校验 `iss` / `aud` |
-| `Now` | 注入时钟，测试用 |
+| 字段 | 填什么 |
+|------|--------|
+| `HMACSecret` | HS256 共享密钥。留空时 HS256 令牌一律 `ErrInvalidToken` |
+| `StaticPublicJWK` | JWKS JSON 全文（`{"keys":[...]}`） |
+| `StaticPublicPEM` | 单个 RSA 公钥的 PEM 全文 |
+| `JWKSURL` | 远程 JWKS 地址；`JWKSCacheTTL`（`time.Duration`）不填或 `<= 0` 时按 5 分钟缓存 |
+| `Issuer` / `Audience` | 非空才校验 `iss` / `aud` |
+| `Now` | `func() time.Time`，注入时钟，测试用 |
 
-身份云当前没有发布 JWKS，走本地验签要人工分发公钥 PEM——这也是这条路线只在确实需要时用的原因。
+RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是这条路线只在确实需要时用的原因。
 
 签发服务间令牌用 `servicetoken`：
 
 ```go
-signer := servicetoken.NewSigner(secretKey, "my-service", "mpay")
+signer := servicetoken.NewSigner(os.Getenv("SERVICE_TOKEN_SECRET"), "my-service", "mpay")
 token, err := signer.Sign(subject, time.Hour,
 	servicetoken.WithRoles("service"),
 	servicetoken.WithPermissions("payment:write"),
