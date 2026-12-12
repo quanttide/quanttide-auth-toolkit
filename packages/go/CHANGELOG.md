@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- `pkg/identity` 补上对外失败映射：`HTTPError(err)` 把四类语义换算成 `(status, code, message)`，`WriteHTTPError(w, err)` 按固定形状 `{"error":{"code":...,"message":...}}` 写出。四个业务仓此前各自写过一遍，长出一层/两层、空格/下划线四种口径；自此使用方不再自写映射（`HTTPError` 留给要保留自有响应体形状的仓）。
+
 ## [0.1.0] - 2026-12-09
 
 首个正式版，包内容与 `0.1.0-alpha.2` 一致，无新增变更。`pkg/identity` 回查与六个基础包（jwks、tokenverify、middleware、rbac、owner、servicetoken）自本版起按正式版维护。

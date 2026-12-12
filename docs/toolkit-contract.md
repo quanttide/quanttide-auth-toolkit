@@ -51,6 +51,19 @@ toolkit 把不同来源 claims 标准化为：
 - 权限存储或 checker 异常：500，不能降级放行。
 - 默认 fail-closed：受保护路由没有明确通过规则时拒绝。
 
+回查路线（`pkg/identity`）的对外错误响应体由包给出，使用方不再各写一份映射：
+
+| 语义 | 状态码 | `code` |
+|------|--------|--------|
+| `ErrTokenRevoked` | 401 | `token_revoked` |
+| `ErrTokenExpired` | 401 | `token_expired` |
+| `ErrUnauthorized` | 401 | `authorization_required` |
+| `ErrUpstream` 及其他未知错误 | 502 | `auth_upstream_unavailable` |
+
+- `identity.WriteHTTPError(w, err)` 写出固定形状 `{"error":{"code":"...","message":"..."}}`。
+- 要保留使用方自己的响应体形状时，用 `identity.HTTPError(err)` 取 `(status, code, message)` 自行渲染；对外的状态码与 `code` 仍以上表为准。
+- 未知错误一律 502，不得降级为放行。
+
 ## 权限与属主
 
 toolkit 只提供接口和纯逻辑：
