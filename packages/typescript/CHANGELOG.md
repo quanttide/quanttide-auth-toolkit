@@ -1,11 +1,5 @@
 # Changelog
 
-## 0.2.0-alpha.1
-
-- `UserInfo` 补 `email_verified`、`is_active`、`updated_at`；`fetchUserInfo` 按新字段解析，缺 `is_active` 时按启用处理。
-- 新增 `sendEmailCode()` 与 `verifyEmail(code)`：对应 `POST /oauth/email/send` 与 `POST /oauth/email/verify`，只走登录态，收件地址由服务端取。
-- 新增 `DISABLED_HINT`：`account_disabled` 与中文原句都翻成「账号已停用，请联系管理员」；验证码无效/过期、邮箱已验证同样本地化。
-
 ## [0.1.0] - 2026-12-09
 
 首个正式版，包内容与 `0.1.0-alpha.7` 一致，无新增变更。`AuthClient` 的登录、注册、唤醒重试、token 存储、账号信息与长期访问令牌（PAT）接口自本版起按正式版维护。
