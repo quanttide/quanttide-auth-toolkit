@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AuthClient, AuthError, WAKING_HINT } from '../src/index'
+import { AuthClient, AuthError, DISABLED_HINT, WAKING_HINT } from '../src/index'
 
 const BASE = 'https://api.quanttide.com/qtcloud-auth'
 
@@ -357,8 +357,11 @@ describe('AuthClient 账号信息', () => {
       sub: 's1',
       username: 'alice',
       email: '',
+      email_verified: false,
       phone: '',
       nickname: '',
+      is_active: true,
+      updated_at: '',
     })
     const [url, init] = vi.mocked(fetch).mock.calls[1]
     expect(url).toBe(`${BASE}/userinfo`)
@@ -427,5 +430,77 @@ describe('AuthClientOptions', () => {
     expect(new AuthError('a', 504).waking).toBe(true)
     expect(new AuthError('a', 401).waking).toBe(false)
     expect(new AuthError('a').waking).toBe(false)
+  })
+})
+
+
+describe('AuthClient 邮箱验证与停用', () => {
+  async function login(client: AuthClient): Promise<void> {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { access_token: 't' }))
+    await client.login('u', 'p')
+  }
+
+  it('sendEmailCode：POST /oauth/email/send，带 Bearer', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { message: 'code sent' }))
+
+    await client.sendEmailCode()
+
+    const [url, init] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toBe(`${BASE}/oauth/email/send`)
+    expect(init?.method).toBe('POST')
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer t')
+  })
+
+  it('sendEmailCode：429 抛出限流原文', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(429, { error: 'rate_limit', error_description: 'retry after 60 seconds' }),
+    )
+
+    await expect(client.sendEmailCode()).rejects.toMatchObject({
+      message: 'retry after 60 seconds',
+      status: 429,
+    })
+  })
+
+  it('verifyEmail：POST /oauth/email/verify 带 code', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { email_verified: true }))
+
+    await client.verifyEmail('123456')
+
+    const [url, init] = vi.mocked(fetch).mock.calls[1]
+    expect(url).toBe(`${BASE}/oauth/email/verify`)
+    expect(init?.body).toBe(JSON.stringify({ code: '123456' }))
+  })
+
+  it('verifyEmail：错误码翻成中文', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(400, { error: 'invalid_grant', error_description: 'invalid or expired verification code' }),
+    )
+
+    await expect(client.verifyEmail('000000')).rejects.toMatchObject({
+      message: '验证码无效或已过期',
+      status: 400,
+    })
+  })
+
+  it('停用账号：account_disabled 翻成中文提示', async () => {
+    const client = newClient()
+    await login(client)
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(401, { error: 'account_disabled', error_description: '账号已停用' }),
+    )
+
+    await expect(client.sendEmailCode()).rejects.toMatchObject({
+      message: DISABLED_HINT,
+      status: 401,
+    })
   })
 })

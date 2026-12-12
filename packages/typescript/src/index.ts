@@ -14,6 +14,9 @@ export const WAKING_HINT = '认证服务正在唤醒（首次访问约 1 分钟�
 /** 登录凭证不通过的统一提示：服务端返回的是英文 OAuth 原文，不上界面 */
 export const CREDENTIAL_HINT = '账号或密码错误'
 
+/** 账号停用的统一提示：服务端给 account_disabled，同样不上英文原文 */
+export const DISABLED_HINT = '账号已停用，请联系管理员'
+
 /** 注册失败的常见口径：服务端按校验返回英文描述，这里翻成用户看得懂的话（各站不再各写映射表） */
 const REGISTER_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['username already registered', '这个用户名已被占用，换一个'],
@@ -22,6 +25,15 @@ const REGISTER_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['email already registered', '这个邮箱已注册过'],
   ['phone already registered', '这个手机号已注册过'],
 ]
+
+/** 鉴权类失败的英文原文翻成中文：停用、验证码无效/过期 */
+function localizeAuthError(message: string): string {
+  // 服务端 error=account_disabled、error_description 给中文；两种都要认
+  if (message.includes('account_disabled') || message.includes('账号已停用')) return DISABLED_HINT
+  if (message.includes('invalid or expired verification code')) return '验证码无效或已过期'
+  if (message.includes('邮箱已验证')) return '邮箱已验证'
+  return message
+}
 
 function localizeRegisterError(message: string): string {
   for (const [needle, text] of REGISTER_ERRORS) {
@@ -61,8 +73,14 @@ export interface UserInfo {
   sub: string
   username: string
   email: string
+  /** 邮箱是否已验证；未验证时页面应提供验证入口 */
+  email_verified: boolean
   phone: string
   nickname: string
+  /** 账号是否可用；false 表示已停用（停用后请求一律 401 account_disabled） */
+  is_active: boolean
+  /** 账号最后修改时间（RFC 3339）；建号时与创建时间同值 */
+  updated_at: string
 }
 
 export interface LoginOptions {
@@ -211,8 +229,11 @@ export class AuthClient {
       sub: body.sub ?? '',
       username: body.username ?? '',
       email: body.email ?? '',
+      email_verified: body.email_verified ?? false,
       phone: body.phone ?? '',
       nickname: body.nickname ?? '',
+      is_active: body.is_active ?? true,
+      updated_at: body.updated_at ?? '',
     }
   }
 
@@ -225,6 +246,29 @@ export class AuthClient {
     })
     if (!resp.ok) {
       throw new AuthError(await errorMessage(resp), resp.status)
+    }
+  }
+
+  /**
+   * 发邮箱验证码（POST /oauth/email/send）：只发到账号自己的邮箱，调用方不能指定收件人。
+   * 同址 60 秒限流（429），码 5 分钟过期。
+   */
+  async sendEmailCode(): Promise<void> {
+    const resp = await this.authedFetch(`${this.baseUrl}/oauth/email/send`, { method: 'POST' })
+    if (!resp.ok) {
+      throw new AuthError(localizeAuthError(await errorMessage(resp)), resp.status)
+    }
+  }
+
+  /** 验邮箱（POST /oauth/email/verify）：通过后 email_verified 变 true */
+  async verifyEmail(code: string): Promise<void> {
+    const resp = await this.authedFetch(`${this.baseUrl}/oauth/email/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    })
+    if (!resp.ok) {
+      throw new AuthError(localizeAuthError(await errorMessage(resp)), resp.status)
     }
   }
 
