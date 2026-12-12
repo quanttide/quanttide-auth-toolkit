@@ -6,7 +6,7 @@
 
 - `user-guide/`：先按请求生命周期解释角色、凭据、校验方式等概念，再给 Go 的远程校验、本地校验与安装分篇。
 - `api-references/`：Go 包的接口签名、结构体字段与错误码。
-- `dev-guide/`：接入需求、端点规格与 toolkit 对外契约。
+- `dev-guide/`：领域概念、令牌、claims、校验方式、失败语义与配置。
 
 `index.md` 是站点首页，`myst.yml` 定义目录与站点配置。
 

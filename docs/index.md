@@ -14,6 +14,4 @@
 
 ### 开发指南
 
-- [身份云接入需求](dev-guide/requirements.md) —— 为什么需要这套契约、各接入方当前手工接入的问题
-- [身份云 API 与领域模型规格](dev-guide/specification.md) —— 端点组织原则、账号与令牌模型
-- [toolkit 契约](dev-guide/toolkit-contract.md) —— 双方角色、Go 与 TypeScript 包的对外契约
+- [概念](dev-guide/concepts.md) —— 角色、令牌、claims、校验方式、权限、失败语义与配置

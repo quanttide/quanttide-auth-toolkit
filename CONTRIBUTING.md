@@ -17,7 +17,7 @@
 | 路径 | 说明 |
 |------|------|
 | `docs/user-guide/` | 用户接入指南 |
-| `docs/dev-guide/` | 接入需求、端点规格、provider/client 契约（`toolkit-contract.md` 为对外契约） |
+| `docs/dev-guide/` | 领域概念、令牌、claims、校验方式、失败语义与配置（`concepts.md` 为规范来源） |
 | `packages/go/` | Go 实现：验签、JWKS、中间件、RBAC、属主校验、服务间凭据 |
 | `packages/typescript/` | TypeScript 客户端接入包（npm 包 `quanttide-auth`） |
 | `packages/react/` | React 绑定（npm 包 `react-quanttide-auth`），依赖 `packages/typescript` |
@@ -37,7 +37,7 @@ cd packages/go
 go test ./...
 ```
 
-改动提交前以上命令必须全绿；契约文档 `docs/dev-guide/toolkit-contract.md` 同一次提交内同步。
+改动提交前以上命令必须全绿；概念文档 `docs/dev-guide/concepts.md` 同一次提交内同步。
 
 ## 发布
 

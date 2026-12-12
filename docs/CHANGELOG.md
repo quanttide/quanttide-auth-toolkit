@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- `dev-guide/` 收敛为 `concepts.md`，删除 `requirements.md`、`specification.md`、`toolkit-contract.md`；用户指南改为引用概念，只讲接入路径。
+
 ## [0.1.0-alpha.1] - 2026-12-12
 
 ### 新增

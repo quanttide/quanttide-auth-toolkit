@@ -1,5 +1,5 @@
 // 量潮身份云客户端 SDK：登录、token 存储、身份解析、账号信息。
-// 覆盖身份云公开端点（见 docs/dev-guide/toolkit-contract.md「客户端接入」节）；
+// 覆盖身份云公开端点（见 packages/typescript/README.md）；
 // 运维端点（/admin/*）不经过客户端，不在本包范围。
 
 const TOKEN_STORAGE_KEY = 'quanttide-auth-jwt'

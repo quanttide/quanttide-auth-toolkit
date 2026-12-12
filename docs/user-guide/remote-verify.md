@@ -1,5 +1,7 @@
 # 远程校验：userinfo
 
+概念与术语见[概念](../dev-guide/concepts.md)。本页只讲 Go 的远程校验接法。
+
 默认的校验方式：把令牌发给身份云 `GET /userinfo`，问它「这个 token 是谁」。access token 与 PAT（`qtpat_`，不透明串）都走这一条；PAT 没有签名可验，只有这一条路。接口细节见 [API 参考](../api-references/go.md#pkgidentity)。
 
 下面先给一个可编译的最小文件，再把五步拆开讲。

@@ -17,9 +17,7 @@ project:
         - file: api-references/go.md
     - title: 开发指南
       children:
-        - file: dev-guide/requirements.md
-        - file: dev-guide/specification.md
-        - file: dev-guide/toolkit-contract.md
+        - file: dev-guide/concepts.md
 site:
   template: book-theme
   options:
