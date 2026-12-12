@@ -8,6 +8,9 @@ project:
       children:
         - file: user-guide/index.md
         - file: user-guide/go.md
+    - title: API 参考
+      children:
+        - file: api-references/go.md
     - title: 开发指南
       children:
         - file: dev-guide/requirements.md

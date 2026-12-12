@@ -16,3 +16,4 @@
 目前只有 Go 有接入指南；TypeScript 与 React 绑定包的接法以各自包的 README 为准，尚未写成指南。
 
 - [Go 接入指南](go.md) —— 一个可编译的最小文件、装法、userinfo 校验五步、本地验签、单测、排错、现有实现对照
+- [Go API 参考](../api-references/go.md) —— 函数签名、结构体字段、错误码与对外失败语义

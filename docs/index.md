@@ -9,6 +9,10 @@
 - [用户指南](user-guide/index.md) —— 已接入的库怎么接、接进来之后失败怎么对外说
 - [Go 接入指南](user-guide/go.md) —— `packages/go` 的完整接入方式：配置、userinfo 校验、失败映射（包里已定，不用自己写）、单测
 
+### API 参考
+
+- [Go API 参考](api-references/go.md) —— `packages/go` 各包的函数签名、结构体字段、错误码与对外失败语义
+
 ### 开发指南
 
 - [身份云接入需求](dev-guide/requirements.md) —— 为什么需要这套契约、各接入方当前手工接入的问题

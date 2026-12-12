@@ -2,7 +2,7 @@
 
 你的服务现在自己解 token、自己维护管理员名单，每接一个新服务就抄一遍。这个包把这部分收走：请求进来，一次 userinfo 校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
 
-前提是一个能跑的 Go 服务（Go 1.26.4 及以上），请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。
+前提是一个能跑的 Go 服务（Go 1.26.4 及以上），请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。接口签名、结构体字段与错误码速查见 [Go API 参考](../api-references/go.md)。
 
 ## 最小接法：一个文件
 
@@ -101,9 +101,7 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 authBase := identity.AuthBaseURL(cfg.APIBaseURL) // 例：https://api.quanttide.com/qtcloud-auth
 ```
 
-新服务的变量叫 `AUTH_API_BASE_URL`，沿用 `<服务名大写>_API_BASE_URL` 的规律，默认 `https://api.quanttide.com`；四仓各自的变量名列在附录 A。
-
-`AuthBaseURL` 自己去两侧空白与尾斜杠（否则会拼出 `//qtcloud-auth`）；入参为空时返回空串，`UserInfo` 随后就按 `ErrUpstream` 报错，不会拿相对路径去发请求。
+新服务的变量叫 `AUTH_API_BASE_URL`，沿用 `<服务名大写>_API_BASE_URL` 的规律，默认 `https://api.quanttide.com`；四仓各自的变量名列在附录 A。`AuthBaseURL` 对空白、尾斜杠与空值的处理见 [API 参考](../api-references/go.md#构造与校验)。
 
 ### 第二步 建客户端
 
@@ -143,44 +141,20 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 ### 第四步 失败映射与挑战头（包里已定）
 
-包把四类语义到 HTTP 的换算定死了，开头示例那行就是全部代码：
+包把四类语义到 HTTP 的换算定死了，开头示例那行 `identity.WriteHTTPError(w, err)` 就是全部代码：`ErrUnauthorized` / `ErrTokenRevoked` / `ErrTokenExpired` → 401，`ErrUpstream` 与未知错误 → 502，且不放行。401 由包自动补 `WWW-Authenticate`（RFC 6750 §3），头里只放 ASCII 文案；403 用 `identity.ChallengeInsufficientScope`。
 
-| 语义 | 什么时候出现 | 对外 |
-|------|--------------|------|
-| `identity.ErrUnauthorized` | 没有 `Authorization` 头、不是 Bearer、上游 401/403 且错误码不认识 | 401 `authorization_required` |
-| `identity.ErrTokenRevoked` | 上游 401 且 `{"error":"token_revoked"}` | 401 `token_revoked` |
-| `identity.ErrTokenExpired` | 上游 401 且 `{"error":"token_expired"}` | 401 `token_expired` |
-| `identity.ErrUpstream` | 网络错误、超时、非 200/401/403 状态码、响应不是 JSON、`sub` 为空、`BaseURL` 没配 | 502 `auth_upstream_unavailable` |
-
-传进来的既不是四类之一、也不能 `errors.Is` 到它们时，一律 502，不放行。
-
-401 还会自动带上 `WWW-Authenticate`（RFC 6750 §3），否则声明支持 Bearer 的客户端拿不到 challenge：
-
-| 情形 | 头 |
-|------|----|
-| 没带凭据（根本没向上游发请求） | `Bearer`，规范要求此时不附错误信息 |
-| 凭据无效 / 过期 / 撤销 | `Bearer error="invalid_token", error_description="..."` |
-| 已认证但权限不足（403） | `Bearer error="insufficient_scope", error_description="..."` |
-
-头里的 `error_description` 只能是 ASCII（RFC 6749 的 `NQSCHAR`），所以那里是英文；中文文案在响应体的 `message` 里。
-
-自己渲染响应体的用法：`identity.HTTPError(err)` 取 `(status, code, message)`，`identity.WWWAuthenticate(err)` 取同一个头值；403 用 `identity.ChallengeInsufficientScope`。
-
-要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`（字段 `Kind`、`Code`、`Status`）。
+要自定义响应体时用 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染，状态码、`code` 与挑战头仍以包为准；要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`。完整映射表与挑战值常量见 [API 参考的「对外错误输出」](../api-references/go.md#对外错误输出)。
 
 既有四个仓的写法与包里这套不同（一层还两层响应体、码用空格还是下划线），差异见附录 A。
 
 ### 第五步 用哪些字段
 
-`identity.User` 与 `/userinfo` 一一对应，包不替使用方裁剪：
+`identity.User` 与 `/userinfo` 一一对应，包不替使用方裁剪。判断只看两个字段：
 
-| 字段 | 实际用法 | 注意 |
-|------|----------|------|
-| `Sub` | 落库主键与资源归属：谁创建了这条记录、这条记录归谁 | 唯一可信的用户标识；为空时包直接报 `ErrUpstream` |
-| `Username` / `Nickname` | 写进记录做展示、给前端当称呼 | 只作展示，不做判断 |
-| `Role` | 只有一个值有语义：`admin`。判后台就看它，普通账号给 403；服务里不维护管理员名单 | 不是组织内角色 |
-| `Email` / `Phone` / `PhoneVerified` / `Picture` | 原样透传给前端 | — |
-| `UpdatedAt` | 身份云当前实际回的是账号创建时间 | 按创建时间用，不要当「最近更新」展示 |
+- `Sub`：唯一可信的用户标识，落库主键与资源归属都用它；为空时包直接报 `ErrUpstream`。
+- `Role`：只有 `admin` 有语义，判后台就看它；服务里不维护管理员名单。
+
+`Username` / `Nickname` / `Email` / `Phone` / `PhoneVerified` / `Picture` 只作展示与原样透传；`UpdatedAt` 当前实际是账号创建时间。完整字段表见 [API 参考的 `User`](../api-references/go.md#user)。
 
 `/me` 这类接口直接把整个 `User` 写回响应就行，要裁剪字段是业务侧的事。
 
@@ -227,18 +201,7 @@ if err != nil {
 // claims.Subject 是用户标识；Roles / Permissions 是令牌自带的授权；Raw 是未标准化的原始 claims
 ```
 
-`tokenverify.Config` 字段（全为 `string`，`Now` 除外）：
-
-| 字段 | 填什么 |
-|------|--------|
-| `HMACSecret` | HS256 共享密钥。留空时 HS256 令牌一律 `ErrInvalidToken` |
-| `StaticPublicJWK` | JWKS JSON 全文（`{"keys":[...]}`） |
-| `StaticPublicPEM` | 单个 RSA 公钥的 PEM 全文 |
-| `JWKSURL` | 远程 JWKS 地址；`JWKSCacheTTL`（`time.Duration`）不填或 `<= 0` 时按 5 分钟缓存 |
-| `Issuer` / `Audience` | 非空才校验 `iss` / `aud` |
-| `Now` | `func() time.Time`，注入时钟，测试用 |
-
-RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是 userinfo 校验作默认的原因之一。
+`tokenverify.Config` 的字段与取值见 [API 参考的 `Config`](../api-references/go.md#config)。要点：RS256 的 `StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`；`Issuer` / `Audience` 非空才校验；`Now` 用于注入测试时钟。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是 userinfo 校验作默认的原因之一。
 
 签发服务间令牌用 `servicetoken`：
 
@@ -250,7 +213,7 @@ token, err := signer.Sign(subject, time.Hour,
 )
 ```
 
-签出来的是 HS256 JWT，claims 为 `iss` / `sub` / `aud` / `exp` / `iat` / `jti`，`roles` 与 `permissions` 可选；输入为空（secret、subject、ttl）时 `Sign` 报 `ErrInvalidInput`。
+签出来的是 HS256 JWT，claims 为 `iss` / `sub` / `aud` / `exp` / `iat` / `jti`，`roles` 与 `permissions` 可选；输入为空（secret、subject、ttl）时 `Sign` 报 `ErrInvalidInput`。字段与函数签名见 [API 参考的 `servicetoken`](../api-references/go.md#pkgservicetoken)。
 
 `pkg/middleware` 把本地验签挂到 `net/http` 上：
 
@@ -263,7 +226,7 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与 userinfo 校验一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——userinfo 校验与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。
+失败口径是现成的：无令牌或验签失败 401，权限不够 403，checker 自己报错 500；401/403 同样带 `WWW-Authenticate`。响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——userinfo 校验与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。逐项状态码与响应体见 [API 参考的中间件失败口径](../api-references/go.md#pkgmiddleware)。
 
 ## 单测：本地没有身份云就跑假服务
 
