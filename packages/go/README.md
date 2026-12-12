@@ -11,7 +11,8 @@ Go 基础库提供业务云接入身份云所需的公共能力：JWT 验签、c
 | `pkg/jwks` | JWK/JWKS 解析、PEM 解析和远程 JWKS 缓存 |
 | `pkg/middleware` | HTTP 中间件：Bearer token 验签、身份注入、可选权限检查 |
 | `pkg/rbac` | 角色/权限纯逻辑与内存检查器 |
-| `pkg/owner` | 属主匹配函数 |
+| `pkg/owner` | 属主匹配：主体属主 `MatchSubject`、企业+方案归属 `MatchScope` |
+| `pkg/consult` | 咨询域角色、动作与默认权限映射 |
 | `pkg/servicetoken` | HS256 服务间凭据签发 |
 | `docs/` | 使用指南与设计说明 |
 | `examples/` | 可运行示例 |
