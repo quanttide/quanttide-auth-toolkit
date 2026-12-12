@@ -82,7 +82,7 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 
 「这个 token 是谁」的答案只有两个来源：
 
-| 做法 | 答案从哪来 | 什么时候用 |
+| 校验方式 | 答案从哪来 | 什么时候用 |
 |------|-----------|------------|
 | 远程校验 `GET /userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。JWT 与不透明长期令牌（`qtpat_`）通吃 |
 | 本地校验（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验签、自己读 | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
@@ -188,7 +188,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 ## 本地校验：自己验 JWT
 
-只在「手里已有密钥或公钥、且只接 JWT」时走这条路。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
+只在「手里已有密钥或公钥、且只接 JWT」时才用本地校验。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
 
 ```go
 var (
