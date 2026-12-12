@@ -7,7 +7,15 @@ project:
     - title: 用户指南
       children:
         - file: user-guide/index.md
-        - file: user-guide/go.md
+        - title: Go 接入指南
+          children:
+            - file: user-guide/go.md
+            - file: user-guide/install.md
+            - file: user-guide/remote-verify.md
+            - file: user-guide/local-verify.md
+            - file: user-guide/testing.md
+            - file: user-guide/troubleshooting.md
+            - file: user-guide/legacy.md
     - title: API 参考
       children:
         - file: api-references/go.md
