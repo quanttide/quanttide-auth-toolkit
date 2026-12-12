@@ -1,0 +1,21 @@
+version: 1
+project:
+  title: 量潮身份认证标准库
+  description: 身份云与业务云之间的接入契约库：回查、验签、权限、属主、服务间凭据
+  toc:
+    - file: index.md
+    - title: 用户指南
+      children:
+        - file: user-guide/index.md
+        - file: user-guide/go.md
+    - title: 需求与规格
+      children:
+        - file: requirements.md
+        - file: specification.md
+    - title: 契约
+      children:
+        - file: toolkit-contract.md
+site:
+  template: book-theme
+  options:
+    folders: true
