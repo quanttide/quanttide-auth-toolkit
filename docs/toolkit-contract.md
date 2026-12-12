@@ -104,4 +104,4 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
 
 ## 版本与兼容
 
-Go module 位于 `packages/go`，发布 tag 使用子目录前缀，例如 `packages/go/v0.0.1`。第一版 API 处于 `v0.0.x`，允许小步演进；破坏性变更需更新 docs、示例和接入方。
+Go module 位于 `packages/go`，发布用人类 tag `go/vX.Y.Z`，CI 自动建模块别名 tag `packages/go/vX.Y.Z`（早期历史 tag `packages/go/v0.0.1` 保留不变）。当前处于 `v0.1.x`，允许小步演进：新代码先进预发布（`-alpha.N`），正式版只收口；破坏性变更须在 CHANGELOG 写明破坏点与迁移动作，并同步更新 docs、示例与接入方。
