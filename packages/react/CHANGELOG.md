@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1-alpha.1
+
+- 依赖 `quanttide-auth` 升到 `^0.2.0-alpha.1`，`UserInfo` 随 SDK 带上 `email_verified` / `is_active` / `updated_at`。
+
 ## [0.1.0] - 2026-12-09
 
 首个正式版，包内容与 `0.1.0-alpha.2` 一致，无新增变更。`AuthProvider`、`useAuth`（含 `register`）与可注入 `client` 自本版起按正式版维护。
