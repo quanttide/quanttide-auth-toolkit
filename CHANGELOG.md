@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-12
+
 ### 文档
 
 - 新增 `AGENTS.md` 与 `CONTRIBUTING.md`，确立设计准则「尽可能集中封装，减少整个系统的复用成本，提高系统表现一致性」——两个以上使用方需一致的策略/文案/失败语义/存储约定归包，单站界面留在使用方；出现第二个使用方即判断，不等第三个。
@@ -11,7 +13,8 @@
 
 - 仓库许可由 CC BY 4.0 改为 Apache-2.0：`LICENSE` 与 README 许可说明同步。
 - 新增根与 Go 包 CHANGELOG，补齐发布质量门所需版本条目。
-- Go 包发 `0.1.1-alpha.1`：失败映射收进 `pkg/identity`（`HTTPError` / `WriteHTTPError`），使用方不再自写四套口径。
+- Go 包发 `0.1.1-alpha.1` / `0.1.1-alpha.2`：失败映射收进 `pkg/identity`（`HTTPError` / `WriteHTTPError`），401/403 补 `WWW-Authenticate`，新增 `AuthBaseURL`。
+- 文档站发 `docs/v0.1.0-beta.1` / `docs/v0.1.0-beta.2`：概念收敛、用户指南重构、补齐 TypeScript/React API 参考。
 
 ## [0.1.0-alpha.7] - 2026-12-08
 
