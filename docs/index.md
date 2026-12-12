@@ -6,8 +6,7 @@
 
 ### 用户指南
 
-- [用户指南](user-guide/index.md) —— 已接入的库怎么接、接进来之后失败怎么对外说
-- [Go 接入指南](user-guide/go.md) —— `packages/go` 的完整接入方式，按安装、远程校验、本地验签、单测、排错分篇
+- [用户指南](user-guide/index.md) —— 选远程校验还是本地验签，按主题读 Go 接入指南
 
 ### API 参考
 

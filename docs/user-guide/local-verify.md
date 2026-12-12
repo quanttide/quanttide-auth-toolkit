@@ -74,4 +74,3 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 失败口径是现成的：无令牌或验签失败 401，权限不够 403，checker 自己报错 500；401/403 同样带 `WWW-Authenticate`。响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——远程校验与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。逐项状态码与响应体见 [API 参考的中间件失败口径](../api-references/go.md#pkgmiddleware)。
 
-接完继续：[单测](testing.md) · [排错](troubleshooting.md)。

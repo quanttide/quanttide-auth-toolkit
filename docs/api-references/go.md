@@ -1,6 +1,6 @@
 # Go API 参考
 
-模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，要求 `go 1.26.4`。本页是接口速查；接法与完整示例见 [Go 接入指南](../user-guide/go.md)。
+模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，要求 `go 1.26.4`。本页是接口速查；接法与完整示例见 [Go 接入指南](../user-guide/index.md)。
 
 | 包 | 提供什么 |
 |----|----------|

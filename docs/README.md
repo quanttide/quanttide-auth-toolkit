@@ -1,0 +1,31 @@
+# 量潮身份认证标准库文档
+
+本目录是 `quanttide-auth-toolkit` 的 MyST 文档站源文件，发布到 GitHub Pages。读者分两类：接入身份云的 resource server，以及维护契约与实现的开发者。
+
+## 结构
+
+- `user-guide/`：接入方怎么接。按远程校验、本地验签与安装分篇。
+- `api-references/`：Go 包的接口签名、结构体字段与错误码。
+- `dev-guide/`：接入需求、端点规格与 toolkit 对外契约。
+
+`index.md` 是站点首页，`myst.yml` 定义目录与站点配置。
+
+## 本地构建
+
+需要 Node.js 22 与 MyST：
+
+```bash
+npm install -g mystmd
+cd docs
+myst start
+```
+
+构建静态页用 `myst build --html`，产物在 `docs/_build/html`。
+
+## 部署
+
+推送 `docs/**` 到 `main` 会触发 `.github/workflows/deploy-docs.yml`，构建后部署到 GitHub Pages。
+
+## 版本
+
+文档站按 scope 发版，tag 形如 `docs/vX.Y.Z`。版本号以最新的 `docs/*` tag 为准；没有 tag 时，变更记在 `CHANGELOG.md` 的 `[Unreleased]` 下。
