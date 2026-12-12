@@ -2,9 +2,21 @@
 
 ## [Unreleased]
 
+## [0.1.1-alpha.1] - 2026-12-12
+
 ### 新增
 
 - `pkg/identity` 补上对外失败映射：`HTTPError(err)` 把四类语义换算成 `(status, code, message)`，`WriteHTTPError(w, err)` 按固定形状 `{"error":{"code":...,"message":...}}` 写出。四个业务仓此前各自写过一遍，长出一层/两层、空格/下划线四种口径；自此使用方不再自写映射（`HTTPError` 留给要保留自有响应体形状的仓）。
+
+### 破坏点
+
+无。两个函数与四个 `Code*` 常量均为新增，已有符号未改；未升级的使用方行为不变。
+
+### 迁移动作
+
+- 自写了 `writeAuthError` 一类 switch 的服务，整段换成 `identity.WriteHTTPError(w, err)`；
+- 对外响应体是一层 `{"error":"..."}` 或自有信封的服务，改用 `identity.HTTPError(err)` 取 `(status, code, message)` 自行渲染，对外码以上表为准（`token_revoked` / `token_expired` / `authorization_required` / `auth_upstream_unavailable`）；
+- 响应体形状与对外码的约定已写入 `docs/toolkit-contract.md` 的「HTTP 失败语义」。
 
 ## [0.1.0] - 2026-12-09
 
