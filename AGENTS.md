@@ -29,10 +29,11 @@
 ## 流程约束
 
 1. **版本号由用户决定**，不得自行决定或擅自发布；预发布也须推送到包仓对应 tag。
-2. **发布只由 tag 触发**：Go 用 `go/vX.Y.Z`，TypeScript 核心包用 `typescript/vX.Y.Z`，React 绑定包用 `react/vX.Y.Z`；npm 版本号无 `v` 前缀（校验时剥到 `typescript/v` 为止）。工作流不得加 `workflow_dispatch`。
-3. **改行为必须同步概念**：`docs/dev-guide/concepts.md` 定义对外语义，行为变更（端点、失败语义、存储约定）必须同一次提交内更新。
-4. **改包必须跑绿**：TypeScript 侧 `npm ci && npm run typecheck && npm test && npm run build`；Go 侧 `go test ./...`。
-5. **破坏性变更要标注**：提交信息与 CHANGELOG 明确写出破坏点（alpha/beta 阶段允许破坏，但必须写清迁移动作）。
+2. **预发布不许跳版本**：同一预发布系列只能递增末位序号，如 `0.1.0-alpha.7` → `0.1.0-alpha.8`。不得改发 `0.1.0-beta.1`（阶段跳跃），也不得改发 `0.2.0-alpha.1`（版本号跳跃）。阶段晋级（alpha → beta → rc）与版本号提升都必须由用户明示，AI 不得自行决定。
+3. **发布只由 tag 触发**：Go 用 `go/vX.Y.Z`，TypeScript 核心包用 `typescript/vX.Y.Z`，React 绑定包用 `react/vX.Y.Z`；npm 版本号无 `v` 前缀（校验时剥到 `typescript/v` 为止）。工作流不得加 `workflow_dispatch`。
+4. **改行为必须同步概念**：`docs/dev-guide/concepts.md` 定义对外语义，行为变更（端点、失败语义、存储约定）必须同一次提交内更新。
+5. **改包必须跑绿**：TypeScript 侧 `npm ci && npm run typecheck && npm test && npm run build`；Go 侧 `go test ./...`。
+6. **破坏性变更要标注**：提交信息与 CHANGELOG 明确写出破坏点（alpha/beta 阶段允许破坏，但必须写清迁移动作）。
 
 ## 提交
 
