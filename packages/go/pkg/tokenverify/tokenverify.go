@@ -47,7 +47,7 @@ type Config struct {
 	Now             func() time.Time
 }
 
-// Verifier 本地校验 RS256 身份云令牌与 HS256 服务间令牌。
+// Verifier 本地验签 RS256 身份云令牌与 HS256 服务间令牌。
 type Verifier struct {
 	hmacSecret []byte
 	providers  []jwks.Provider

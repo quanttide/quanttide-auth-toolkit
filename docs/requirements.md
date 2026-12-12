@@ -2,23 +2,23 @@
 
 ## 背景
 
-身份云已经提供统一账号能力，但各接入方在接入时仍需要手工完成 JWT 公钥配置、claims 口径对齐、权限模型落库、属主判断和服务间凭据处理。当前主要问题不是认证服务缺失，而是缺少一套便捷、稳定、可复用的 client provider 接入方案。
+身份云已经提供统一账号能力，但各接入方在接入时仍需要手工完成 JWT 公钥配置、claims 口径对齐、权限模型落库、属主判断和服务间凭据处理。当前主要问题不是认证服务缺失，而是缺少一套便捷、稳定、可复用的 resource server 接入方案。
 
-`quanttide-auth-toolkit` 的定位是 provider 和 client provider 之间的协议库：接入方安装库并完成少量环境变量配置，即可获得统一的身份校验与权限校验。
+`quanttide-auth-toolkit` 的定位是 authorization server 与 resource server 之间的协议库：接入方安装库并完成少量环境变量配置，即可获得统一的身份校验与权限校验。
 
 ## 接入方
 
 | 接入方 | 状态 | 需要能力 |
 |--------|------|----------|
-| `qtclass`、`qtadmin`、`qtconsult`、`qtdata` | 已接入，用 `pkg/identity` | 远程校验、claims 注入、权限与属主判断 |
+| `qtclass`、`qtadmin`、`qtconsult`、`qtdata` | 已接入，用 `pkg/identity` | userinfo 校验、claims 注入、权限与属主判断 |
 | `qtcloud-pay` | 已接入，用 `pkg/tokenverify` + `pkg/servicetoken` | RS256 验签、服务间令牌签发、RBAC、属主校验 |
 | 后续接入方 | 待接入 | 登录后访问保护、权限检查、服务间调用凭据 |
 
 ## 接入能力清单
 
-1. 登录与注册仍由 `qtcloud-auth` 提供，client provider 不自行实现认证服务。
+1. 登录与注册仍由 `qtcloud-auth` 提供，resource server 不自行实现认证服务。
 2. 业务 API 接收 `Authorization: Bearer <token>`，校验通过后把标准身份写入请求上下文。
-3. client provider 可按本域权限检查 `roles` / `permissions`，匿名为 401，已认证但无权限为 403。
+3. resource server 可按本域权限检查 `roles` / `permissions`，匿名为 401，已认证但无权限为 403。
 4. 资源属主校验以 `sub` 为第一口径，兼容历史 `user_id` / `customer_id` claims。
 5. 服务间凭据使用服务端强随机密钥签发 HS256 token，仅用于本域服务调用。
 6. 公钥获取支持静态 JWK/JWKS、PEM 和远程 JWKS，先兼容现状，再逐步收敛到 JWKS 端点。
@@ -40,7 +40,7 @@
 
 - 本任务不修改 `qtcloud-auth` 服务端。
 - toolkit 不接管接入方的数据库模型和本域授权策略。
-- toolkit 不在第一版定义完整 OAuth/OIDC server 行为，只定义 client provider 接入契约。
+- toolkit 不在第一版定义完整 OAuth/OIDC server 行为，只定义 resource server 接入契约。
 
 ## 开放问题
 

@@ -26,7 +26,7 @@ Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴�
 |------|------|------|
 | 协议 | `POST /oauth/token` | password、sms_code、refresh_token 等 grant |
 | 协议 | `GET /userinfo` | 返回当前用户基础 claims |
-| 发现 | `GET /.well-known/jwks.json` | RS256 公钥集合，用于自动轮换。**尚未实现**：身份云当前没有这个端点，走本地校验只能人工分发公钥 |
+| 发现 | `GET /.well-known/jwks.json` | RS256 公钥集合，用于自动轮换。**尚未实现**：身份云当前没有这个端点，走本地验签只能人工分发公钥 |
 | 业务 | `POST /verification-codes` | 发送验证码，兼容短信/邮件通道 |
 | 管理 | `GET /api/v1/users/{id}` | 管理 API 独立版本化 |
 | 管理 | `GET /api/v1/orgs/{id}` | 组织管理 |
@@ -39,7 +39,7 @@ Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴�
 | `User` | 账号主体，唯一标识写入 JWT `sub` | `qtcloud-auth` 已有用户与 `/userinfo` |
 | `Org` | 组织或租户主体 | 后续补充 |
 | `OrgUser` | 用户与组织的成员关系、组织内角色 | 后续补充 |
-| `Token` | access token / refresh token / service token 的抽象 | access token 由 auth 签发；service token 可由 client provider 签发 |
+| `Token` | access token / refresh token / service token 的抽象 | access token 由 auth 签发；service token 可由 resource server 签发 |
 | `Session` | 用户登录会话，管理 refresh token 生命周期 | 后续服务端完善 |
 | `Role` | 本域或平台角色 | `qtcloud-pay` 已有 `admin/operator/viewer` |
 | `Permission` | 本域权限动作，如 `account:read` | `qtcloud-pay` 已有权限矩阵 |
@@ -50,7 +50,7 @@ Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴�
 | claim | 必填 | 说明 |
 |-------|------|------|
 | `sub` | 是 | 用户或服务主体 ID；历史兼容 `user_id` / `customer_id` |
-| `exp` | 是 | 过期时间，client provider 必须校验 |
+| `exp` | 是 | 过期时间，resource server 必须校验 |
 | `iat` | 建议 | 签发时间 |
 | `iss` | 建议 | 签发方；现状可为空，配置后强校验 |
 | `aud` | 建议 | 受众；现状可缺失，配置后强校验 |

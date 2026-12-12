@@ -1,6 +1,6 @@
 # Go 接入指南
 
-你的服务现在自己解 token、自己维护管理员名单，每接一个新服务就抄一遍。这个包把这部分收走：请求进来，一次远程校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
+你的服务现在自己解 token、自己维护管理员名单，每接一个新服务就抄一遍。这个包把这部分收走：请求进来，一次 userinfo 校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
 
 前提是一个能跑的 Go 服务（Go 1.26.4 及以上），请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。
 
@@ -78,20 +78,20 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 
 当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓还都停在这之前，等于手上的包里没有上面这些函数，映射与基址派生仍各自写着。
 
-## 校验令牌：远程还是本地
+## 校验令牌：userinfo 校验还是本地验签
 
 「这个 token 是谁」的答案只有两个来源：
 
 | 校验方式 | 答案从哪来 | 什么时候用 |
 |------|-----------|------------|
-| 远程校验 `GET /userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。access token 与 PAT（`qtpat_`，不透明串）通吃 |
-| 本地校验（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验签、自己读 | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
+| `GET /userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。access token 与 PAT（`qtpat_`，不透明串）通吃 |
+| 本地验签（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验签、自己读 | 手里已有密钥或公钥、只接 JWT、愿意少一次往返 |
 
-判据一句话：请求上可能带 `qtpat_` 开头的 PAT，就必须远程校验——那是不透明串，本地没有签可验；确认只接 access token，才够条件走本地校验。
+判据一句话：请求上可能带 `qtpat_` 开头的 PAT，就必须走 userinfo 校验——那是不透明串，本地没有签可验；确认只接 access token，才够条件走本地验签。
 
-两种校验方式并列，不互相封装——不要把两种校验合并成一个统一接口。下面先讲远程校验。
+两种校验方式并列，不互相封装——不要把两种校验合并成一个统一接口。下面先讲 userinfo 校验。
 
-## 远程校验：把令牌发给身份云（五步）
+## userinfo 校验：把令牌发给身份云（五步）
 
 ### 第一步 从 API base 派生身份云 base
 
@@ -120,7 +120,7 @@ auth := identity.New(authBase)
 auth.HTTPClient = &http.Client{Timeout: 15 * time.Second}
 ```
 
-### 第三步 handler 里远程校验
+### 第三步 handler 里做 userinfo 校验
 
 ```go
 mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +137,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 - 用 `identity.Bearer` 取令牌：只认 `Bearer` 方案，大小写不敏感，取空直接 `ErrUnauthorized`，**不发请求**；
 - 发 `GET <base>/userinfo`，头是 `Authorization: Bearer <token>`，响应体最多读 1 MB；
-- 不做缓存：撤销要即时生效，所以每个受保护请求远程校验一次（暖机后毫秒级）；
+- 不做缓存：撤销要即时生效，所以每个受保护请求都要做一次 userinfo 校验（暖机后毫秒级）；
 - 200 且 `sub` 非空才算成功。`sub` 空按上游异常处理（`ErrUpstream`），不拿用户名当主键，也不放行；
 - `ctx` 用 `r.Context()`，客户端断开时上游请求一起取消。
 
@@ -186,9 +186,9 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 属于个人而非企业的资源，用 `owner.MatchSubject(subject, ownerID)` 判（去空格后非空相等），不要在业务侧再写一份比较。
 
-## 本地校验：自己验 JWT
+## 本地验签：自己验 JWT
 
-只在「手里已有密钥或公钥、且只接 JWT」时才用本地校验。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
+只在「手里已有密钥或公钥、且只接 JWT」时才用本地验签。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
 
 ```go
 var (
@@ -238,7 +238,7 @@ if err != nil {
 | `Issuer` / `Audience` | 非空才校验 `iss` / `aud` |
 | `Now` | `func() time.Time`，注入时钟，测试用 |
 
-RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地校验就得人工分发公钥 PEM——这也是远程校验作默认的原因之一。
+RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是 userinfo 校验作默认的原因之一。
 
 签发服务间令牌用 `servicetoken`：
 
@@ -252,7 +252,7 @@ token, err := signer.Sign(subject, time.Hour,
 
 签出来的是 HS256 JWT，claims 为 `iss` / `sub` / `aud` / `exp` / `iat` / `jti`，`roles` 与 `permissions` 可选；输入为空（secret、subject、ttl）时 `Sign` 报 `ErrInvalidInput`。
 
-`pkg/middleware` 把本地校验挂到 `net/http` 上：
+`pkg/middleware` 把本地验签挂到 `net/http` 上：
 
 ```go
 handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -263,11 +263,11 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与远程校验一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——远程校验与本地校验各有自己的对外口径，选一套即可，混用就在外层改写一次。
+失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与 userinfo 校验一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——userinfo 校验与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。
 
 ## 单测：本地没有身份云就跑假服务
 
-远程校验不用 mock 接口，`httptest` 起一个假身份云，把客户端指向它就行：
+userinfo 校验不用 mock 接口，`httptest` 起一个假身份云，把客户端指向它就行：
 
 ```go
 func TestUserInfo(t *testing.T) {
@@ -311,7 +311,7 @@ func TestUserInfo(t *testing.T) {
 
 用这个假服务起自己的 handler，还能顺带断言 401 上的 `WWW-Authenticate`。
 
-本地校验不用起服务：`tokenverify.Config{HMACSecret: "secret"}` 造一个 token 直接验，需要固定时间时注入 `Now`。
+本地验签不用起服务：`tokenverify.Config{HMACSecret: "secret"}` 造一个 token 直接验，需要固定时间时注入 `Now`。
 
 ## 排错
 
@@ -332,8 +332,8 @@ func TestUserInfo(t *testing.T) {
 
 | 仓 | 用的包 | 干什么 | 网关环境变量 |
 |----|--------|--------|--------------|
-| qtclass | `pkg/identity` | `/me` 远程校验账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `QTCLASS_API_BASE_URL` |
-| qtadmin | `pkg/identity` | `/me` 远程校验账号；注入 15 秒超时客户端 | `QTADMIN_API_BASE_URL` |
+| qtclass | `pkg/identity` | `/me` 做 userinfo 校验取账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `QTCLASS_API_BASE_URL` |
+| qtadmin | `pkg/identity` | `/me` 做 userinfo 校验取账号；注入 15 秒超时客户端 | `QTADMIN_API_BASE_URL` |
 | qtconsult | `pkg/identity` | 认领与实施反馈共用一个客户端，`sub` 当认领人 | `QTCONSULT_API_BASE_URL` |
 | qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） |
 | qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — |

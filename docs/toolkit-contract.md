@@ -2,16 +2,16 @@
 
 ## 角色
 
-- 身份 provider：`qtcloud-auth`，负责登录、注册、验证码、签发 access token。
-- client provider：`qtcloud-pay`、`qtcloud-learn` 等接入方，负责保护本域 API。
-- toolkit：双方之间的接入协议库，封装 client provider 侧重复实现。
+- authorization server（身份云 `qtcloud-auth`）：负责登录、注册、验证码、签发 access token。
+- resource server：`qtcloud-pay`、`qtcloud-learn` 等接入方，负责保护本域 API。
+- toolkit：双方之间的接入协议库，封装 resource server 侧重复实现。
 
 ## 最小配置面
 
 | 环境变量 | 必填 | 说明 |
 |----------|------|------|
-| `SECRET_KEY` | 生产必填 | client provider 签发/校验服务间 HS256 token |
-| `AUTH_JWT_PUBLIC_JWK` | 推荐 | 身份 provider 的 RSA public JWK 或 JWKS JSON |
+| `SECRET_KEY` | 生产必填 | resource server 签发/校验服务间 HS256 token |
+| `AUTH_JWT_PUBLIC_JWK` | 推荐 | authorization server 的 RSA public JWK 或 JWKS JSON |
 | `AUTH_JWT_PUBLIC_PEM` | 兼容 | RSA public key PEM |
 | `AUTH_JWKS_URL` | 推荐 | 远程 JWKS 地址，支持缓存和轮换。身份云尚未发布该端点，现在配了也没有可取的公钥 |
 | `AUTH_JWT_ISSUER` | 可选 | 非空时强校验 `iss` |
@@ -19,7 +19,7 @@
 
 `ADMIN_TOKEN` 不在这张表里：它属于身份云的运维通道（`/admin/*` 走 FC 直连 + `X-Admin-Token`），本库不读这个变量。
 
-生产至少应配置 `SECRET_KEY`，并配置一种身份 provider 公钥来源。若没有任何公钥来源，只能接受本域服务间凭据，不应打开匿名业务 API。
+生产至少应配置 `SECRET_KEY`，并配置一种 authorization server 公钥来源。若没有任何公钥来源，只能接受本域服务间凭据，不应打开匿名业务 API。
 
 ## 公钥获取
 
@@ -42,7 +42,7 @@ toolkit 把不同来源 claims 标准化为：
 - `Permissions`：来自 `permissions`。
 - `ExpiresAt` / `IssuedAt` / `ID`：来自 `exp`、`iat`、`jti`。
 
-`exp` 必须存在且未过期。`iss` / `aud` 只有在 client provider 配置期望值时才强校验，以兼容当前 `qtcloud-auth`。
+`exp` 必须存在且未过期。`iss` / `aud` 只有在 resource server 配置期望值时才强校验，以兼容当前 `qtcloud-auth`。
 
 ## HTTP 失败语义
 
@@ -52,7 +52,7 @@ toolkit 把不同来源 claims 标准化为：
 - 权限存储或 checker 异常：500，不能降级放行。
 - 默认 fail-closed：受保护路由没有明确通过规则时拒绝。
 
-远程校验（`pkg/identity`）的对外错误响应体由包给出，使用方不再各写一份映射：
+userinfo 校验（`pkg/identity`）的对外错误响应体由包给出，使用方不再各写一份映射：
 
 | 语义 | 状态码 | `code` |
 |------|--------|--------|
@@ -73,15 +73,15 @@ toolkit 提供权限与属主的接口与纯逻辑：
 - `rbac.PermissionChecker`：按主体和权限判断是否允许。
 - `rbac.RolePermissions` 与 `rbac.NewMemoryChecker`：角色→权限表的内存实现，供角色集合小、变化少的服务直接用。
 - `owner.MatchSubject`：判断 claims subject 与资源属主是否一致。
-- client provider 仍持有自己的角色数据、权限矩阵的来源与维护，以及资源归属查询；toolkit 不读库，也不知道谁是管理员。
+- resource server 仍持有自己的角色数据、权限矩阵的来源与维护，以及资源归属查询；toolkit 不读库，也不知道谁是管理员。
 
 ## 服务间凭据
 
-client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token 必须包含 `sub`、`exp`、`iat`、`jti`，可选 `roles` / `permissions`。签发方不得把密钥写入代码或日志。
+resource server 可用 `SECRET_KEY` 签发 HS256 service token。service token 必须包含 `sub`、`exp`、`iat`、`jti`，可选 `roles` / `permissions`。签发方不得把密钥写入代码或日志。
 
 ## 客户端接入
 
-静态站（lite 家族）与客户端（Flutter）是身份 provider 的直接调用方，只走公开端点，不持有任何 secret：
+静态站（lite 家族）与客户端（Flutter）是 authorization server 的直接调用方，只走公开端点，不持有任何 secret：
 
 | 端点 | 方法 | 说明 |
 |------|------|------|

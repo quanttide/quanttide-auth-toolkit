@@ -1,4 +1,4 @@
-// Package servicetoken 签发 client provider 内部服务间凭据。
+// Package servicetoken 签发 resource server 内部服务间凭据。
 package servicetoken
 
 import (
