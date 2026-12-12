@@ -193,12 +193,12 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 ```go
 var (
 	// HS256 服务间令牌的共享密钥，与签发方是同一串；只验 RS256 时可留空
-	hmacSecret = os.Getenv("SERVICE_TOKEN_SECRET")
+	hmacSecret = os.Getenv("SECRET_KEY")
 	// RS256 身份云公钥，PEM 全文（含 BEGIN / END 两行）
 	authPublicPEM = os.Getenv("AUTH_JWT_PUBLIC_PEM")
 	// iss / aud：留空则不校验，填身份云对外根 URL 与本服务标识
-	issuer   = os.Getenv("AUTH_ISSUER")      // 例：https://auth.cloud.quanttide.com
-	audience = os.Getenv("SERVICE_AUDIENCE") // 例：mpay
+	issuer   = os.Getenv("AUTH_JWT_ISSUER")  // 例：https://auth.cloud.quanttide.com
+	audience = os.Getenv("AUTH_JWT_AUDIENCE") // 例：mpay
 )
 
 verifier, err := tokenverify.New(tokenverify.Config{
@@ -243,7 +243,7 @@ RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选
 签发服务间令牌用 `servicetoken`：
 
 ```go
-signer := servicetoken.NewSigner(os.Getenv("SERVICE_TOKEN_SECRET"), "my-service", "mpay")
+signer := servicetoken.NewSigner(os.Getenv("SECRET_KEY"), "my-service", "mpay")
 token, err := signer.Sign(subject, time.Hour,
 	servicetoken.WithRoles("service"),
 	servicetoken.WithPermissions("payment:write"),

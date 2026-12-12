@@ -10,8 +10,8 @@
 
 | 接入方 | 状态 | 需要能力 |
 |--------|------|----------|
-| `qtcloud-pay` | 已手工接入，作为首个迁移样板 | RS256 JWT 验签、RBAC、属主校验、服务间凭据、`X-Admin-Token` 运维通道 |
-| `qtcloud-learn` | 已有 PEM JWT 验签参考实现 | Bearer token 验签、claims 注入 |
+| `qtclass`、`qtadmin`、`qtconsult`、`qtdata` | 已接入，用 `pkg/identity` | 远程校验、claims 注入、权限与属主判断 |
+| `qtcloud-pay` | 已接入，用 `pkg/tokenverify` + `pkg/servicetoken` | RS256 验签、服务间令牌签发、RBAC、属主校验 |
 | 后续接入方 | 待接入 | 登录后访问保护、权限检查、服务间调用凭据 |
 
 ## 接入能力清单

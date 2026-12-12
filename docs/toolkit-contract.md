@@ -13,10 +13,11 @@
 | `SECRET_KEY` | 生产必填 | client provider 签发/校验服务间 HS256 token |
 | `AUTH_JWT_PUBLIC_JWK` | 推荐 | 身份 provider 的 RSA public JWK 或 JWKS JSON |
 | `AUTH_JWT_PUBLIC_PEM` | 兼容 | RSA public key PEM |
-| `AUTH_JWKS_URL` | 推荐 | 远程 JWKS 地址，支持缓存和轮换 |
+| `AUTH_JWKS_URL` | 推荐 | 远程 JWKS 地址，支持缓存和轮换。身份云尚未发布该端点，现在配了也没有可取的公钥 |
 | `AUTH_JWT_ISSUER` | 可选 | 非空时强校验 `iss` |
 | `AUTH_JWT_AUDIENCE` | 可选 | 非空时强校验 `aud` |
-| `ADMIN_TOKEN` | 可选 | 运维通道，必须通过密钥系统注入 |
+
+`ADMIN_TOKEN` 不在这张表里：它属于身份云的运维通道（`/admin/*` 走 FC 直连 + `X-Admin-Token`），本库不读这个变量。
 
 生产至少应配置 `SECRET_KEY`，并配置一种身份 provider 公钥来源。若没有任何公钥来源，只能接受本域服务间凭据，不应打开匿名业务 API。
 
