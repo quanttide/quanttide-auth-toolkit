@@ -44,9 +44,9 @@ auth.userId(); // 解 JWT 取 sub
 
 ## 参考文档
 
-- [接入需求](docs/requirements.md)
-- [API 与领域模型规格](docs/specification.md)
-- [toolkit 契约](docs/toolkit-contract.md)
+- [接入需求](docs/dev-guide/requirements.md)
+- [API 与领域模型规格](docs/dev-guide/specification.md)
+- [toolkit 契约](docs/dev-guide/toolkit-contract.md)
 
 ## 发布
 

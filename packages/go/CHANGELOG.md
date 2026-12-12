@@ -32,7 +32,7 @@
 
 - 自写了 `writeAuthError` 一类 switch 的服务，整段换成 `identity.WriteHTTPError(w, err)`；
 - 对外响应体是一层 `{"error":"..."}` 或自有信封的服务，改用 `identity.HTTPError(err)` 取 `(status, code, message)` 自行渲染，对外码以上表为准（`token_revoked` / `token_expired` / `authorization_required` / `auth_upstream_unavailable`）；
-- 响应体形状与对外码的约定已写入 `docs/toolkit-contract.md` 的「HTTP 失败语义」。
+- 响应体形状与对外码的约定已写入 `docs/dev-guide/toolkit-contract.md` 的「HTTP 失败语义」。
 
 ## [0.1.0] - 2026-12-09
 

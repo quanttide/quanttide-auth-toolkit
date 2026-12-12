@@ -371,4 +371,4 @@ func TestUserInfo(t *testing.T) {
 - 预发布（`-alpha.N` / `-beta.N`）同样走这条线：人类 tag 与别名 tag 都推，`go get` 能直接拉到，不需要等正式版；
 - 新代码一律先进预发布，正式版只收口（不装新代码）；
 - alpha/beta 阶段允许破坏性变更，升级前读 CHANGELOG 的「破坏点」与「迁移动作」两节；
-- 失败语义、端点、存储约定变更会在同一次提交内同步 `docs/toolkit-contract.md`，两者不一致时以契约文档为准。
+- 失败语义、端点、存储约定变更会在同一次提交内同步 `docs/dev-guide/toolkit-contract.md`，两者不一致时以契约文档为准。

@@ -8,13 +8,11 @@ project:
       children:
         - file: user-guide/index.md
         - file: user-guide/go.md
-    - title: 需求与规格
+    - title: 开发指南
       children:
-        - file: requirements.md
-        - file: specification.md
-    - title: 契约
-      children:
-        - file: toolkit-contract.md
+        - file: dev-guide/requirements.md
+        - file: dev-guide/specification.md
+        - file: dev-guide/toolkit-contract.md
 site:
   template: book-theme
   options:
