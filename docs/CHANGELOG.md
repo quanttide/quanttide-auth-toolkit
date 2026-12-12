@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-12
+
 ### 变更
 
-- `dev-guide/` 收敛为 `concepts.md`，删除 `requirements.md`、`specification.md`、`toolkit-contract.md`；用户指南改为引用概念，只讲接入路径。
+- `dev-guide/` 收敛为 `concepts.md`，删除 `requirements.md`、`specification.md`、`toolkit-contract.md`。
+- `concepts.md` 成为 dev-guide 唯一概念来源，覆盖角色、令牌、claims、校验方式、权限与资源所有者、失败语义、公钥与算法、配置面、兼容窗口。
+- 用户指南去掉概念表与重复定义，改为引用概念，只讲「令牌判别 → 校验方式 → claims → 权限与所有者 → 失败 → 配置 → 实现」的接入路径。
+- 同步更新 `AGENTS.md`、`CONTRIBUTING.md`、`README.md` 与站点导航中的文档路径。
 
 ## [0.1.0-alpha.1] - 2026-12-12
 
