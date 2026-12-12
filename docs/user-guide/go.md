@@ -13,7 +13,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -30,25 +29,12 @@ func main() {
 	mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 		user, err := auth.UserInfo(r.Context(), r.Header.Get("Authorization"))
 		if err != nil {
-			writeAuthError(w, err)
+			identity.WriteHTTPError(w, err) // 四类语义 → 401 / 401 / 401 / 502
 			return
 		}
 		writeJSON(w, http.StatusOK, user)
 	})
 	log.Fatal(http.ListenAndServe(":8080", mux))
-}
-
-func writeAuthError(w http.ResponseWriter, err error) {
-	code, message, status := "auth_upstream_unavailable", "身份云暂时不可用，请稍后重试", http.StatusBadGateway
-	switch {
-	case errors.Is(err, identity.ErrTokenRevoked):
-		code, message, status = "token_revoked", "令牌已撤销，请重新创建", http.StatusUnauthorized
-	case errors.Is(err, identity.ErrTokenExpired):
-		code, message, status = "token_expired", "令牌已过期，请重新登录", http.StatusUnauthorized
-	case errors.Is(err, identity.ErrUnauthorized):
-		code, message, status = "authorization_required", "未登录或凭据无效", http.StatusUnauthorized
-	}
-	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -65,7 +51,7 @@ AUTH_API_BASE_URL=https://api.quanttide.com go run .
 curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 ```
 
-`writeAuthError` 是默认模板，照着用即可；既有几个业务仓的写法与它不同，差异列在附录 A，不影响新服务。
+错误响应不用自己拼：`identity.WriteHTTPError(w, err)` 写出 `{"error":{"code":"token_revoked","message":"令牌已撤销，请重新创建"}}` 这个形状，四类语义的状态码与 code 都由包里定。要保留自己的响应体形状（比如一层的 `{"error":"..."}`），改调 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染——既有业务仓就是这么做的，写法见附录 A。
 
 ## 装
 
@@ -152,24 +138,22 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 - 200 且 `sub` 非空才算成功。`sub` 空按上游异常处理（`ErrUpstream`），不拿用户名当主键，也不放行；
 - `ctx` 用 `r.Context()`，客户端断开时上游请求一起取消。
 
-### 第四步 失败映射（业务侧写，包不写响应体）
+### 第四步 失败映射（包里已定，不再自己写）
 
-包只给四类语义，用 `errors.Is` 判断：
+包把四类语义到 HTTP 的换算定死了，开头示例那行就是全部代码：
 
-| 语义 | 什么时候出现 |
-|------|--------------|
-| `identity.ErrUnauthorized` | 没有 `Authorization` 头、不是 Bearer、上游 401/403 且错误码不认识 |
-| `identity.ErrTokenRevoked` | 上游 401 且 `{"error":"token_revoked"}` |
-| `identity.ErrTokenExpired` | 上游 401 且 `{"error":"token_expired"}` |
-| `identity.ErrUpstream` | 网络错误、超时、非 200/401/403 状态码、响应不是 JSON、`sub` 为空、`BaseURL` 没配 |
+| 语义 | 什么时候出现 | 对外 |
+|------|--------------|------|
+| `identity.ErrUnauthorized` | 没有 `Authorization` 头、不是 Bearer、上游 401/403 且错误码不认识 | 401 `authorization_required` |
+| `identity.ErrTokenRevoked` | 上游 401 且 `{"error":"token_revoked"}` | 401 `token_revoked` |
+| `identity.ErrTokenExpired` | 上游 401 且 `{"error":"token_expired"}` | 401 `token_expired` |
+| `identity.ErrUpstream` | 网络错误、超时、非 200/401/403 状态码、响应不是 JSON、`sub` 为空、`BaseURL` 没配 | 502 `auth_upstream_unavailable` |
+
+`HTTPError` 只算不写，返回 `(status, code, message)`；`WriteHTTPError` 再把它写成固定形状。传进来的既不是四类之一、也不能 `errors.Is` 到它们时，一律 502，不放行。
 
 要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`（字段 `Kind`、`Code`、`Status`）。
 
-映射直接抄开头的 `writeAuthError`，它守三条硬要求。
-
-- 只按 `errors.Is` 分支，不比 `err.Error()` 字符串；
-- 不按 HTTP 状态码 switch（`ErrUnauthorized`、`ErrTokenRevoked`、`ErrTokenExpired` 都是 401）；
-- 上游故障不放行，默认分支一律 502，不要落成 401 之外的放行路径。
+不用自己写映射，也就不必担心踩这三条：只按 `errors.Is` 分支、不按状态码 switch（前三类都是 401）、未知错误落 502 而非放行。
 
 既有四个仓的写法（一层还两层响应体、码用空格还是下划线）见附录 A。
 
@@ -244,7 +228,7 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体都是一层 `{"error":"..."}`，跟前面默认模板的两层体不一样，接进来要跟自己的对外口径对齐（在外层包一层再改写即可）。
+失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体都是一层 `{"error":"..."}`，跟 `identity.WriteHTTPError` 的两层体不一样，接进来要跟自己的对外口径对齐（在外层包一层再改写即可）。
 
 ## 单测：本地没有身份云就跑假服务
 
@@ -343,7 +327,7 @@ func TestUserInfo(t *testing.T) {
 | 其他无效凭据 | `authorization required`（空格），401 | `authorization_required`（下划线），401 | 同上 |
 | 上游故障 | `auth upstream unavailable`，502 | `auth_upstream_unavailable`，502 | `identity_unavailable` / `IDENTITY_UNAVAILABLE`，502 |
 
-响应体分两种：qtclass 是一层 `{"error":"..."}`，qtadmin、qtconsult、qtdata 是两层 `{"error":{"code":"...","message":"..."}}`。默认模板走的是 qtadmin 这一套（两层、下划线码、四支分开），只是文案换成中文。
+响应体分两种：qtclass 是一层 `{"error":"..."}`，qtadmin、qtconsult、qtdata 是两层 `{"error":{"code":"...","message":"..."}}`。`identity.WriteHTTPError` 就是两层这一套（下划线码，文案中文）；qtclass 要统一时改调 `identity.HTTPError` 自己渲染一层体，不必再写 switch。
 
 ## 附录 B 版本与升级
 
