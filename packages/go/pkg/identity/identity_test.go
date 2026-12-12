@@ -118,7 +118,7 @@ func TestUserInfoUpstreamFailures(t *testing.T) {
 	})
 }
 
-// 无凭据时不该发请求：直接判无效，省一跳也避免把空头打到上游。
+// 无凭据时不该发请求：直接判无效，少一次往返，也避免把空头打到上游。
 func TestUserInfoWithoutBearer(t *testing.T) {
 	called := false
 	c := newClient(t, func(http.ResponseWriter, *http.Request) { called = true })

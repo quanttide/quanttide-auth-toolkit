@@ -13,7 +13,7 @@
 | `SECRET_KEY` | 生产必填 | client provider 签发/校验服务间 HS256 token |
 | `AUTH_JWT_PUBLIC_JWK` | 推荐 | 身份 provider 的 RSA public JWK 或 JWKS JSON |
 | `AUTH_JWT_PUBLIC_PEM` | 兼容 | RSA public key PEM |
-| `AUTH_JWKS_URL` | 推荐方向 | 远程 JWKS 地址，支持缓存和轮换 |
+| `AUTH_JWKS_URL` | 推荐 | 远程 JWKS 地址，支持缓存和轮换 |
 | `AUTH_JWT_ISSUER` | 可选 | 非空时强校验 `iss` |
 | `AUTH_JWT_AUDIENCE` | 可选 | 非空时强校验 `aud` |
 | `ADMIN_TOKEN` | 可选 | 运维通道，必须通过密钥系统注入 |
@@ -51,7 +51,7 @@ toolkit 把不同来源 claims 标准化为：
 - 权限存储或 checker 异常：500，不能降级放行。
 - 默认 fail-closed：受保护路由没有明确通过规则时拒绝。
 
-回查路线（`pkg/identity`）的对外错误响应体由包给出，使用方不再各写一份映射：
+远程校验（`pkg/identity`）的对外错误响应体由包给出，使用方不再各写一份映射：
 
 | 语义 | 状态码 | `code` |
 |------|--------|--------|

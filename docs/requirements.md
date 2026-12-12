@@ -4,7 +4,7 @@
 
 身份云已经提供统一账号能力，但各业务云在接入时仍需要手工完成 JWT 公钥配置、claims 口径对齐、权限模型落库、属主判断和服务间凭据处理。当前主要问题不是认证服务缺失，而是缺少一套便捷、稳定、可复用的 client provider 接入方案。
 
-`quanttide-auth-toolkit` 的定位是 provider 和 client provider 之间的协议库：业务云安装库并完成少量环境变量配置，即可获得统一的身份校验和权限入口。
+`quanttide-auth-toolkit` 的定位是 provider 和 client provider 之间的协议库：业务云安装库并完成少量环境变量配置，即可获得统一的身份校验与权限校验。
 
 ## 接入方
 

@@ -1,6 +1,6 @@
 # Go 接入指南
 
-你的服务现在自己解 token、自己维护管理员名单，每接一个新业务云就抄一遍。这个包把这部分收走：请求进来，一次远程校验，拿到 `sub` 和 `role`，业务侧只做三件事——认人、判权、映错。
+你的服务现在自己解 token、自己维护管理员名单，每接一个新业务云就抄一遍。这个包把这部分收走：请求进来，一次远程校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
 
 前提是一个能跑的 Go 服务（Go 1.26.4 及以上），请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。
 
@@ -43,7 +43,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 ```
 
-`AUTH_API_BASE_URL` 指向 API 网关，不填时用 `https://api.quanttide.com`。令牌由身份云发：网页登录后拿到的 JWT，或 `qtpat_` 前缀的长期令牌——长期令牌在身份云 `/tokens` 上创建，本机试手先建一个最省事。
+`AUTH_API_BASE_URL` 指向 API 网关，不填时用 `https://api.quanttide.com`。令牌由身份云发：网页登录后拿到的 access token（JWT 格式），或 `qtpat_` 前缀的 personal access token（PAT）——PAT 在身份云 `/tokens` 上创建，本机试手先建一个最省事。
 
 ```bash
 AUTH_API_BASE_URL=https://api.quanttide.com go run .
@@ -84,12 +84,12 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 
 | 校验方式 | 答案从哪来 | 什么时候用 |
 |------|-----------|------------|
-| 远程校验 `GET /userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。JWT 与不透明长期令牌（`qtpat_`）通吃 |
+| 远程校验 `GET /userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。access token 与 PAT（`qtpat_`，不透明串）通吃 |
 | 本地校验（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验签、自己读 | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
 
-判据一句话：请求上可能带 `qtpat_` 开头的长期令牌，就必须远程校验——那是不透明串，本地没有签可验；确认只接 JWT，才够条件走本地校验。
+判据一句话：请求上可能带 `qtpat_` 开头的 PAT，就必须远程校验——那是不透明串，本地没有签可验；确认只接 access token，才够条件走本地校验。
 
-两种校验方式并列，不互相封装——不要在上层再造一个「统一 Verifier」。下面先讲远程校验。
+两种校验方式并列，不互相封装——不要把两种校验合并成一个统一接口。下面先讲远程校验。
 
 ## 远程校验：把令牌发给身份云（五步）
 
@@ -320,7 +320,7 @@ func TestUserInfo(t *testing.T) {
 | `go get` 报 `unknown revision` 或拉不到版本 | 代理缓存了建 tag 之前的 refs | `GOPROXY=direct` 拉，或等半小时；别当成 tag 打错 |
 | `go` 报模块要求更高版本 | 本模块 `go 1.26.4`，而业务仓 `go` 指令更低时工具链不会自动升级 | 把业务仓 `go.mod` 的 `go` 指令提到 `1.26.4`（或加 `toolchain go1.26.4`） |
 | 所有受保护请求 401 | `Authorization` 头没转发，或不是 Bearer 方案 | handler 里原样传 `r.Header.Get("Authorization")` |
-| 401，但用户说刚登录 | 长期令牌被撤销或过期 | `errors.As` 取 `*identity.Error` 看 `Code`；这两类该提示重建令牌 |
+| 401，但用户说刚登录 | PAT 被撤销或过期 | `errors.As` 取 `*identity.Error` 看 `Code`；这两类该提示重建令牌 |
 | 502 集中在冷启动第一个请求 | 默认 5 秒超时不够首次 TLS 握手 | 注入 15 秒客户端（判据见第二步） |
 | 持续 502 | 上游不可达、DNS、网关路径错 | 查 `AuthBaseURL` 的派生结果与网络；不要改成放行 |
 | 客户端报「拿不到认证挑战」 | 401/403 少了 `WWW-Authenticate` | 自己渲染响应体时同步调 `identity.WWWAuthenticate` |

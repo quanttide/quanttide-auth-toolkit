@@ -1,9 +1,9 @@
-// Package identity 通过回查身份云 `/userinfo` 取当前凭据对应的账号。
+// Package identity 通过远程校验身份云 `/userinfo` 取当前凭据对应的账号。
 //
 // 与 pkg/tokenverify 的分工：
-//   - tokenverify 本地验签网页登录态 JWT，需要公钥，省一跳但只覆盖 JWT；
-//   - 本包远程回查，同时覆盖 JWT 与不透明长期令牌（qtpat_）。长期令牌没有签名可验，
-//     回查是唯一路径，所以业务云接身份云的通用入口是本包。
+//   - tokenverify 本地校验 access token（用户访问令牌），需要公钥，少一次往返但只覆盖 JWT；
+//   - 本包远程校验，同时覆盖 JWT 与 personal access token（PAT，`qtpat_` 前缀）。PAT 没有签名可验，
+//     远程校验是唯一路径，所以业务云接身份云默认用本包。
 //
 // 本包不做缓存：撤销要即时生效，缓存会让「撤销后还能用」出现一段窗口。
 package identity
@@ -38,9 +38,9 @@ type User struct {
 var (
 	// ErrUnauthorized 无凭据，或凭据无效（含身份云未知的 401 语义）
 	ErrUnauthorized = errors.New("identity: unauthorized")
-	// ErrTokenRevoked 长期令牌已撤销——提示用户重新创建，而不是怀疑密码
+	// ErrTokenRevoked PAT 已撤销——提示用户重新创建，而不是怀疑密码
 	ErrTokenRevoked = errors.New("identity: token revoked")
-	// ErrTokenExpired 长期令牌已过期
+	// ErrTokenExpired PAT 已过期
 	ErrTokenExpired = errors.New("identity: token expired")
 	// ErrUpstream 身份云不可用或返回了无法解析的东西。
 	// 身份判定不本地化：上游故障就报故障，不自行放行。
