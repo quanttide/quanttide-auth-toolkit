@@ -78,20 +78,20 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 
 当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓还都停在这之前，等于手上的包里没有上面这些函数，映射与基址派生仍各自写着。
 
-## 两条路线怎么选
+## 回查还是本地验签
 
 「这个 token 是谁」的答案只有两个来源：
 
-| 路线 | 答案从哪来 | 什么时候用 |
+| 做法 | 答案从哪来 | 什么时候用 |
 |------|-----------|------------|
 | 回查 `/userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。JWT 与不透明长期令牌（`qtpat_`）通吃 |
 | 本地验签（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验、自己读 | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
 
 判据一句话：请求上可能带 `qtpat_` 开头的长期令牌，就必须回查——那是不透明串，本地没有签可验；确认只接 JWT，才够条件走本地验签。
 
-两条路线并列，不互相封装——不要在上层再造一个「统一 Verifier」。下面先讲回查，本地验签在路线二。
+两种做法并列，不互相封装——不要在上层再造一个「统一 Verifier」。下面先讲回查。
 
-## 路线一：回查（五步）
+## 回查：把令牌发给身份云（五步）
 
 ### 第一步 从 API base 派生身份云 base
 
@@ -186,7 +186,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 属于个人而非企业的资源，用 `owner.MatchSubject(subject, ownerID)` 判（去空格后非空相等），不要在业务侧再写一份比较。
 
-## 路线二：本地验签
+## 本地验签：自己验、自己读
 
 只在「手里已有密钥或公钥、且只接 JWT」时走这条路。验签用 `tokenverify`，材料从环境变量读进来，字段都是 `string`：
 
@@ -238,7 +238,7 @@ if err != nil {
 | `Issuer` / `Audience` | 非空才校验 `iss` / `aud` |
 | `Now` | `func() time.Time`，注入时钟，测试用 |
 
-RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是这条路线只在确实需要时用的原因。
+RS256 令牌要能验，`StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`。身份云当前没有发布 JWKS，走本地验签就得人工分发公钥 PEM——这也是回查作默认的原因之一。
 
 签发服务间令牌用 `servicetoken`：
 
@@ -263,11 +263,11 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与回查路线一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——这是两条路线各自的对外口径，按路线选一套即可，混用就在外层改写一次。
+失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与回查一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——回查与本地验签各有自己的对外口径，选一套即可，混用就在外层改写一次。
 
 ## 单测：本地没有身份云就跑假服务
 
-回查路线不用 mock 接口，`httptest` 起一个假身份云，把客户端指向它就行：
+回查不用 mock 接口，`httptest` 起一个假身份云，把客户端指向它就行：
 
 ```go
 func TestUserInfo(t *testing.T) {
@@ -311,7 +311,7 @@ func TestUserInfo(t *testing.T) {
 
 用这个假服务起自己的 handler，还能顺带断言 401 上的 `WWW-Authenticate`。
 
-本地验签路线不用起服务：`tokenverify.Config{HMACSecret: "secret"}` 造一个 token 直接验，需要固定时间时注入 `Now`。
+本地验签不用起服务：`tokenverify.Config{HMACSecret: "secret"}` 造一个 token 直接验，需要固定时间时注入 `Now`。
 
 ## 排错
 
