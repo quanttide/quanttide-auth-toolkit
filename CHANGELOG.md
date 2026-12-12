@@ -10,6 +10,7 @@
 
 - 仓库许可由 CC BY 4.0 改为 Apache-2.0：`LICENSE` 与 README 许可说明同步。
 - 新增根与 Go 包 CHANGELOG，补齐发布质量门所需版本条目。
+- Go 包发 `0.1.1-alpha.1`：失败映射收进 `pkg/identity`（`HTTPError` / `WriteHTTPError`），使用方不再自写四套口径。
 
 ## [0.1.0-alpha.7] - 2026-12-08
 
