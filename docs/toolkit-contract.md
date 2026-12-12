@@ -3,7 +3,7 @@
 ## 角色
 
 - 身份 provider：`qtcloud-auth`，负责登录、注册、验证码、签发 access token。
-- client provider：`qtcloud-pay`、`qtcloud-learn` 等业务云，负责保护本域 API。
+- client provider：`qtcloud-pay`、`qtcloud-learn` 等接入方，负责保护本域 API。
 - toolkit：双方之间的接入协议库，封装 client provider 侧重复实现。
 
 ## 最小配置面
@@ -18,7 +18,7 @@
 | `AUTH_JWT_AUDIENCE` | 可选 | 非空时强校验 `aud` |
 | `ADMIN_TOKEN` | 可选 | 运维通道，必须通过密钥系统注入 |
 
-生产至少应配置 `SECRET_KEY`，并配置一种身份 provider 公钥来源。若没有任何公钥来源，业务云只能接受本域服务间凭据，不应打开匿名业务 API。
+生产至少应配置 `SECRET_KEY`，并配置一种身份 provider 公钥来源。若没有任何公钥来源，只能接受本域服务间凭据，不应打开匿名业务 API。
 
 ## 公钥获取
 
@@ -72,7 +72,7 @@ toolkit 提供权限与属主的接口与纯逻辑：
 - `rbac.PermissionChecker`：按主体和权限判断是否允许。
 - `rbac.RolePermissions` 与 `rbac.NewMemoryChecker`：角色→权限表的内存实现，供角色集合小、变化少的服务直接用。
 - `owner.MatchSubject`：判断 claims subject 与资源属主是否一致。
-- 业务云仍持有自己的角色数据、权限矩阵的来源与维护，以及资源归属查询；toolkit 不读库，也不知道谁是管理员。
+- client provider 仍持有自己的角色数据、权限矩阵的来源与维护，以及资源归属查询；toolkit 不读库，也不知道谁是管理员。
 
 ## 服务间凭据
 

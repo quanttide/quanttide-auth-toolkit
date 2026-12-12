@@ -22,7 +22,7 @@ var (
 	ErrExpiredToken = errors.New("auth: expired token")
 )
 
-// Claims 是业务云消费的标准身份信息。
+// Claims 是接入方消费的标准身份信息。
 type Claims struct {
 	Subject     string
 	Issuer      string

@@ -7,7 +7,7 @@
 ### 新增
 
 - `identity.WWWAuthenticate(err)` 与四个挑战常量：401/403 补上 `WWW-Authenticate`（RFC 6750 §3），`WriteHTTPError` 自动带头；`pkg/middleware` 的 401/403 同步带上。头里的 `error_description` 只用 ASCII，中文文案留在响应体。
-- `identity.AuthBaseURL(apiBaseURL)`：从业务云的 API 网关基址派生身份云基址（网关下的 `/qtcloud-auth`），收掉四个业务仓各自写过的 `TrimRight` + 拼接。入参为空返回空串，让回查按 `ErrUpstream` 报错，不发相对路径请求。
+- `identity.AuthBaseURL(apiBaseURL)`：从接入方的 API 网关基址派生身份云基址（网关下的 `/qtcloud-auth`），收掉四个业务仓各自写过的 `TrimRight` + 拼接。入参为空返回空串，让回查按 `ErrUpstream` 报错，不发相对路径请求。
 
 ### 破坏点
 

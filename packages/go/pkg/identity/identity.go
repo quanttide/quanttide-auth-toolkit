@@ -3,7 +3,7 @@
 // 与 pkg/tokenverify 的分工：
 //   - tokenverify 本地校验 access token（用户访问令牌），需要公钥，少一次往返但只覆盖 JWT；
 //   - 本包远程校验，同时覆盖 JWT 与 personal access token（PAT，`qtpat_` 前缀）。PAT 没有签名可验，
-//     远程校验是唯一路径，所以业务云接身份云默认用本包。
+//     远程校验是唯一路径，所以接身份云默认用本包。
 //
 // 本包不做缓存：撤销要即时生效，缓存会让「撤销后还能用」出现一段窗口。
 package identity

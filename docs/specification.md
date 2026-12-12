@@ -18,7 +18,7 @@
 | 用户信息 | `GET /userinfo` | 保留，符合 OIDC 习惯 |
 | 管理用户/组织/权限 | 暂未统一 | 建议使用 `/api/v1/*` 管理 API |
 
-Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴露，管理能力放在 `/api/v2/*`。Firebase 的经验是：所有端点使用 `/v1/accounts:action`，自解释但与标准 OAuth 路径差异较大。量潮身份云面向内部多业务云接入，优先采用协议端点稳定、业务管理端点版本化的折中方案。
+Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴露，管理能力放在 `/api/v2/*`。Firebase 的经验是：所有端点使用 `/v1/accounts:action`，自解释但与标准 OAuth 路径差异较大。量潮身份云面向内部多个服务接入，优先采用协议端点稳定、业务管理端点版本化的折中方案。
 
 ## 建议端点
 
@@ -60,7 +60,7 @@ Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴�
 
 ## 与 Auth0 / Firebase 的取舍
 
-- 采用 Auth0 风格的标准协议端点，减少业务云接入认知成本。
+- 采用 Auth0 风格的标准协议端点，减少接入方认知成本。
 - 暂不采用 Firebase `accounts:action` 的全量自定义动作风格。
 - 管理 API 版本化，协议端点不版本化。
 - claims 语义对齐 OIDC 常见字段，但保留当前 `qtcloud-auth` 的空 `iss`、无 `aud` 兼容窗口。

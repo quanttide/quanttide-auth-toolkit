@@ -2,7 +2,7 @@
 
 ## 地层库边界
 
-toolkit 只承载跨业务云重复的接入契约：token、claims、HTTP 语义、权限接口和服务凭据。业务云自己的路由保护表、数据库模型、角色初始化和资源归属查询不进入 toolkit。
+toolkit 只承载跨各接入方重复的接入契约：token、claims、HTTP 语义、权限接口和服务凭据。各接入方自己的路由保护表、数据库模型、角色初始化和资源归属查询不进入 toolkit。
 
 ## 失败语义
 
@@ -21,7 +21,7 @@ toolkit 只承载跨业务云重复的接入契约：token、claims、HTTP 语�
 ## 远程校验与本地校验并存
 
 身份云同时签发 access token 与 personal access token（PAT，`qtpat_`）。PAT 没有签名可验，本地校验覆盖不到，
-而连接器与智能体持有的正是 PAT，所以业务云接身份云默认用远程校验 `/userinfo`（`pkg/identity`）。
+而连接器与智能体持有的正是 PAT，所以接身份云默认用远程校验 `/userinfo`（`pkg/identity`）。
 
 本地校验（`pkg/tokenverify` + `pkg/jwks`）只在两个条件同时成立时使用：只接 access token、且能拿到公钥。
 身份云当前没有发布 `/jwks`，走本地校验就必须人工分发公钥 PEM——这本身与「集中封装」相反。

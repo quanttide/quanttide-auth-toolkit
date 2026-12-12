@@ -1,6 +1,6 @@
 # Go 接入指南
 
-你的服务现在自己解 token、自己维护管理员名单，每接一个新业务云就抄一遍。这个包把这部分收走：请求进来，一次远程校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
+你的服务现在自己解 token、自己维护管理员名单，每接一个新服务就抄一遍。这个包把这部分收走：请求进来，一次远程校验，拿到 `sub` 和 `role`，业务侧只做三件事——身份校验、权限校验、错误映射。
 
 前提是一个能跑的 Go 服务（Go 1.26.4 及以上），请求上带 `Authorization: Bearer <token>`。接完 `/me` 就能回出账号，代码在下一节。
 
@@ -95,7 +95,7 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 
 ### 第一步 从 API base 派生身份云 base
 
-业务云的 API 网关基址放一个环境变量，身份云是它下面的 `/qtcloud-auth`——这段派生在包里，不必再写：
+你的服务把 API 网关基址放一个环境变量，身份云是它下面的 `/qtcloud-auth`——这段派生在包里，不必再写：
 
 ```go
 authBase := identity.AuthBaseURL(cfg.APIBaseURL) // 例：https://api.quanttide.com/qtcloud-auth
