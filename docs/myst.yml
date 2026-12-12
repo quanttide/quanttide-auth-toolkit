@@ -10,14 +10,14 @@ project:
         - file: user-guide/install.md
         - file: user-guide/remote-verify.md
         - file: user-guide/local-verify.md
+    - title: 开发指南
+      children:
+        - file: dev-guide/concepts.md
     - title: API 参考
       children:
         - file: api-references/go.md
         - file: api-references/typescript.md
         - file: api-references/react.md
-    - title: 开发指南
-      children:
-        - file: dev-guide/concepts.md
 site:
   template: book-theme
   options:
