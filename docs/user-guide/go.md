@@ -16,20 +16,19 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
 )
 
 func main() {
-	// 身份云是 API 网关下的 /qtcloud-auth
-	auth := identity.New(strings.TrimRight(os.Getenv("AUTH_API_BASE_URL"), "/") + "/qtcloud-auth")
+	// 身份云是 API 网关下的 /qtcloud-auth，派生在包里
+	auth := identity.New(identity.AuthBaseURL(os.Getenv("AUTH_API_BASE_URL")))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 		user, err := auth.UserInfo(r.Context(), r.Header.Get("Authorization"))
 		if err != nil {
-			identity.WriteHTTPError(w, err) // 四类语义 → 401 / 401 / 401 / 502
+			identity.WriteHTTPError(w, err) // 四类语义 → 401 / 401 / 401 / 502，401 带 WWW-Authenticate
 			return
 		}
 		writeJSON(w, http.StatusOK, user)
@@ -86,34 +85,28 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.1
 
 ### 第一步 从 API base 派生身份云 base
 
-业务云的 API 网关基址放一个环境变量，身份云是它下面的 `/qtcloud-auth`。新服务叫 `AUTH_API_BASE_URL`，沿用 `<服务名大写>_API_BASE_URL` 的规律，默认 `https://api.quanttide.com`；四仓各自的变量名列在附录 A。
+业务云的 API 网关基址放一个环境变量，身份云是它下面的 `/qtcloud-auth`——这段派生在包里，不必再写：
 
 ```go
-// Config 业务服务的网关配置
-type Config struct {
-	APIBaseURL string // 例：https://api.quanttide.com
-}
-
-// AuthBase 身份云上游基址（qtcloud-auth，本服务唯一允许的上游依赖）
-func (c *Config) AuthBase() string {
-	return strings.TrimRight(c.APIBaseURL, "/") + "/qtcloud-auth"
-}
+authBase := identity.AuthBaseURL(cfg.APIBaseURL) // 例：https://api.quanttide.com/qtcloud-auth
 ```
 
-`APIBaseURL` 从环境变量读进来。先 `TrimRight` 再拼，是因为有人会把变量写成带尾斜杠的形式，直接拼接会拼出 `//qtcloud-auth`。
+新服务的变量叫 `AUTH_API_BASE_URL`，沿用 `<服务名大写>_API_BASE_URL` 的规律，默认 `https://api.quanttide.com`；四仓各自的变量名列在附录 A。
+
+`AuthBaseURL` 自己去两侧空白与尾斜杠（否则会拼出 `//qtcloud-auth`）；入参为空时返回空串，`UserInfo` 随后就按 `ErrUpstream` 报错，不会拿相对路径去发请求。
 
 ### 第二步 建客户端
 
 ```go
-auth := identity.New(cfg.AuthBase())
+auth := identity.New(authBase)
 ```
 
 在路由组装阶段建一个，挂到各 handler 上复用，不要每个请求新建。
 
-默认客户端超时 5 秒，`Client.HTTPClient` 可替换。容器冷启动、且首个请求要现做 TLS 握手到身份云时，这一步可能吃满 5 秒，表现为第一个请求 502 `auth_upstream_unavailable`；这种情况换成 15 秒留余量，暖机后请求仍是毫秒级。长连接常驻、或经内网低延迟链路访问的服务用默认值就够。
+默认客户端超时 5 秒，`Client.HTTPClient` 可替换。服务跑在容器里、冷启动后第一个请求要现做 TLS 握手到身份云时，5 秒可能不够，表现为第一个请求 502 `auth_upstream_unavailable`——这种服务一律换成 15 秒，暖机后请求仍是毫秒级：
 
 ```go
-auth := identity.New(cfg.AuthBase())
+auth := identity.New(authBase)
 auth.HTTPClient = &http.Client{Timeout: 15 * time.Second}
 ```
 
@@ -123,7 +116,7 @@ auth.HTTPClient = &http.Client{Timeout: 15 * time.Second}
 mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 	user, err := auth.UserInfo(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
-		writeAuthError(w, err)
+		identity.WriteHTTPError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, user)
@@ -151,6 +144,8 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 `HTTPError` 只算不写，返回 `(status, code, message)`；`WriteHTTPError` 再把它写成固定形状。传进来的既不是四类之一、也不能 `errors.Is` 到它们时，一律 502，不放行。
 
+401 还会自动带上 `WWW-Authenticate`（RFC 6750 §3）：没带凭据时只有 `Bearer`，凭据无效/过期/撤销附 `error="invalid_token"`。自己渲染响应体的服务，用 `identity.WWWAuthenticate(err)` 取同一个头值；403 用 `identity.ChallengeInsufficientScope`。头的 `error_description` 只能是 ASCII，所以里面是英文，中文文案留在响应体。
+
 要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`（字段 `Kind`、`Code`、`Status`）。
 
 不用自己写映射，也就不必担心踩这三条：只按 `errors.Is` 分支、不按状态码 switch（前三类都是 401）、未知错误落 502 而非放行。
@@ -171,7 +166,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 `/me` 这类接口直接把整个 `User` 写回响应就行，要裁剪字段是业务侧的事。
 
-属于个人而非企业的资源，用 `sub` 比一比就够了：`pkg/owner` 的 `MatchSubject` 做的是同一件事（去空格后非空相等），单值归属没必要为它引入别的抽象。
+属于个人而非企业的资源，用 `owner.MatchSubject(subject, ownerID)` 判（去空格后非空相等），不要在业务侧再写一份比较。
 
 ## 路线二：本地验签
 
@@ -228,7 +223,7 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体都是一层 `{"error":"..."}`，跟 `identity.WriteHTTPError` 的两层体不一样，接进来要跟自己的对外口径对齐（在外层包一层再改写即可）。
+失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体是一层 `{"error":"..."}`，与回查路线 `identity.WriteHTTPError` 的两层体不同——这是两条路线各自的对外口径，按路线选一套即可；同一服务要混用两条路线，在外层自己改写一次。两边的 401/403 都带 `WWW-Authenticate`，这一点一致。
 
 ## 单测：本地没有身份云就跑假服务
 
@@ -294,15 +289,15 @@ func TestUserInfo(t *testing.T) {
 
 已经接入的仓：
 
-| 仓 | 用的包 | 干什么 | 网关环境变量 | pin 的版本 |
-|----|--------|--------|--------------|------------|
-| qtclass | `pkg/identity` | `/me` 回查账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `QTCLASS_API_BASE_URL` | `v0.1.0-alpha.2` |
-| qtadmin | `pkg/identity` | `/me` 回查账号；注入 15 秒超时客户端 | `QTADMIN_API_BASE_URL` | `v0.1.0-alpha.2` |
-| qtconsult | `pkg/identity` | 认领与实施反馈共用一个客户端，`sub` 当认领人 | `QTCONSULT_API_BASE_URL` | `v0.1.0-alpha.2` |
-| qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） | `v0.1.0` |
-| qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — | `v0.0.1` |
+| 仓 | 用的包 | 干什么 | 网关环境变量 |
+|----|--------|--------|--------------|
+| qtclass | `pkg/identity` | `/me` 回查账号；报名记录以 `sub` 落库；`role=admin` 判后台 | `QTCLASS_API_BASE_URL` |
+| qtadmin | `pkg/identity` | `/me` 回查账号；注入 15 秒超时客户端 | `QTADMIN_API_BASE_URL` |
+| qtconsult | `pkg/identity` | 认领与实施反馈共用一个客户端，`sub` 当认领人 | `QTCONSULT_API_BASE_URL` |
+| qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） |
+| qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — |
 
-四仓的网关基址默认值都是 `https://api.quanttide.com`。上表四行都还停在 `v0.1.1-alpha.1` 之前，也就是说它们手上的包里没有 `HTTPError` / `WriteHTTPError`，映射仍各自写着（差异见下面两张表）。除上表外，各仓与本页默认写法的具体差别：
+四仓的网关基址默认值都是 `https://api.quanttide.com`。各仓 pin 的版本一律以其 `go.mod` 为准，本页不记账。上表四行都还在 `v0.1.1-alpha.1` 之前，也就是说它们手上的包里没有 `HTTPError` / `WriteHTTPError` / `AuthBaseURL`，映射与基址派生仍各自写着（差异见下面两张表）。除上表外，各仓与本页默认写法的具体差别：
 
 - 客户端超时：四仓都用默认 5 秒；qtadmin 在首次上线时碰上冷启动第一个请求 502，之后改成注入 15 秒客户端。
 - `/me` 写回：qtclass、qtadmin 直接 `writeJSON(w, http.StatusOK, user)`，不裁剪字段。

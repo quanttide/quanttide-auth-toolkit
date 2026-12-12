@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/rbac"
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/servicetoken"
 	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/tokenverify"
@@ -43,6 +44,20 @@ func TestRequireAuthAndPermission(t *testing.T) {
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous status = %d, want 401", rr.Code)
 	}
+	if got := rr.Header().Get("WWW-Authenticate"); got != identity.ChallengeNoCredentials {
+		t.Fatalf("anonymous WWW-Authenticate = %q", got)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer not-a-token")
+	rr = httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("invalid token status = %d, want 401", rr.Code)
+	}
+	if got := rr.Header().Get("WWW-Authenticate"); got != identity.ChallengeInvalidToken {
+		t.Fatalf("invalid token WWW-Authenticate = %q", got)
+	}
 }
 
 func TestRequirePermissionUsesChecker(t *testing.T) {
@@ -57,5 +72,15 @@ func TestRequirePermissionUsesChecker(t *testing.T) {
 	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+
+	denied := RequirePermission(checker, "account:write")(next)
+	rr = httptest.NewRecorder()
+	denied.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx))
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("denied status = %d, want 403", rr.Code)
+	}
+	if got := rr.Header().Get("WWW-Authenticate"); got != identity.ChallengeInsufficientScope {
+		t.Fatalf("denied WWW-Authenticate = %q", got)
 	}
 }

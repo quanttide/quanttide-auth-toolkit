@@ -26,7 +26,7 @@ Auth0 的经验是：`/oauth/token` 与 `/userinfo` 这类协议路径稳定暴�
 |------|------|------|
 | 协议 | `POST /oauth/token` | password、sms_code、refresh_token 等 grant |
 | 协议 | `GET /userinfo` | 返回当前用户基础 claims |
-| 发现 | `GET /.well-known/jwks.json` | RS256 公钥集合，用于自动轮换 |
+| 发现 | `GET /.well-known/jwks.json` | RS256 公钥集合，用于自动轮换。**尚未实现**：身份云当前没有这个端点，走本地验签只能人工分发公钥 |
 | 业务 | `POST /verification-codes` | 发送验证码，兼容短信/邮件通道 |
 | 管理 | `GET /api/v1/users/{id}` | 管理 API 独立版本化 |
 | 管理 | `GET /api/v1/orgs/{id}` | 组织管理 |

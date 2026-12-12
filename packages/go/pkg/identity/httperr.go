@@ -15,6 +15,21 @@ const (
 	CodeAuthUpstreamDown      = "auth_upstream_unavailable"
 )
 
+// RFC 6750 §3 的挑战值。error_description 只放 ASCII——中文文案进响应体，
+// 头里放中文会让严格的 OAuth 客户端解析失败。
+const (
+	// ChallengeNoCredentials 请求没带凭据时用。此时规范要求不附错误信息。
+	ChallengeNoCredentials = "Bearer"
+	// ChallengeInvalidToken 凭据无效、过期或已撤销。
+	ChallengeInvalidToken = `Bearer error="invalid_token", error_description="The access token is invalid"`
+	// ChallengeRevoked 凭据已被撤销（401）。
+	ChallengeRevoked = `Bearer error="invalid_token", error_description="The access token was revoked"`
+	// ChallengeExpired 凭据已过期（401）。
+	ChallengeExpired = `Bearer error="invalid_token", error_description="The access token is expired"`
+	// ChallengeInsufficientScope 已认证但权限不足（403）。
+	ChallengeInsufficientScope = `Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token"`
+)
+
 // HTTPError 把四类失败语义换算成对外的状态码、错误码与文案。
 // 关掉「每个使用方各写一份映射」这条路：要自定义响应体（例如保持一层的
 // {"error":"..."}）时用这个函数，其余情况直接用 WriteHTTPError。
@@ -32,9 +47,33 @@ func HTTPError(err error) (status int, code, message string) {
 	}
 }
 
-// WriteHTTPError 按 HTTPError 的换算写出响应体。业务侧不再自己拼这份 JSON。
+// WWWAuthenticate 返回该错误对应的 WWW-Authenticate 头（RFC 6750 §3）。
+// 401 与 403 必须带这个头，否则声明支持 Bearer 的客户端拿不到 challenge。
+// 上游故障（502）不是认证挑战，返回空串。
+func WWWAuthenticate(err error) string {
+	switch {
+	case errors.Is(err, ErrTokenRevoked):
+		return ChallengeRevoked
+	case errors.Is(err, ErrTokenExpired):
+		return ChallengeExpired
+	case errors.Is(err, ErrUnauthorized):
+		var e *Error
+		if errors.As(err, &e) && e.Status == 0 {
+			// 根本没向上游发请求：缺凭据或不是 Bearer 方案。
+			return ChallengeNoCredentials
+		}
+		return ChallengeInvalidToken
+	default:
+		return ""
+	}
+}
+
+// WriteHTTPError 按 HTTPError 的换算写出响应体，并补上 WWW-Authenticate。
 func WriteHTTPError(w http.ResponseWriter, err error) {
 	status, code, message := HTTPError(err)
+	if challenge := WWWAuthenticate(err); challenge != "" {
+		w.Header().Set("WWW-Authenticate", challenge)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{

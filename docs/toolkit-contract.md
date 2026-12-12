@@ -63,14 +63,16 @@ toolkit 把不同来源 claims 标准化为：
 - `identity.WriteHTTPError(w, err)` 写出固定形状 `{"error":{"code":"...","message":"..."}}`。
 - 要保留使用方自己的响应体形状时，用 `identity.HTTPError(err)` 取 `(status, code, message)` 自行渲染；对外的状态码与 `code` 仍以上表为准。
 - 未知错误一律 502，不得降级为放行。
+- 401 与 403 必须带 `WWW-Authenticate`（RFC 6750 §3）：没带凭据时只有 `Bearer`、不附错误信息；凭据无效/过期/撤销附 `error="invalid_token"`；已认证但权限不足附 `error="insufficient_scope"`（403）。`error_description` 只放 ASCII 文案，中文文案留在响应体的 `message` 里——头里放非 ASCII 会让严格的 OAuth 客户端解析失败。
 
 ## 权限与属主
 
-toolkit 只提供接口和纯逻辑：
+toolkit 提供权限与属主的接口与纯逻辑：
 
 - `rbac.PermissionChecker`：按主体和权限判断是否允许。
+- `rbac.RolePermissions` 与 `rbac.NewMemoryChecker`：角色→权限表的内存实现，供角色集合小、变化少的服务直接用。
 - `owner.MatchSubject`：判断 claims subject 与资源属主是否一致。
-- 业务云仍持有自己的角色表、权限矩阵和资源归属查询。
+- 业务云仍持有自己的角色数据、权限矩阵的来源与维护，以及资源归属查询；toolkit 不读库，也不知道谁是管理员。
 
 ## 服务间凭据
 
@@ -100,7 +102,7 @@ client provider 可用 `SECRET_KEY` 签发 HS256 service token。service token �
   - 注册失败（用户名被占用、用户名长度、密码长度、邮箱/手机号已注册）由客户端按注册口径本地化，站点不再各写映射表。
   - 未持有 token 时调账号接口（`/userinfo`、`/oauth/password/change`）直接抛 401「未登录」，不发请求——页面按 401 回登录态即可，无需先判断有无 token。
 - 运维端点（`/admin/*`）不经过客户端，走 FC 直连 + `X-Admin-Token`。
-- TypeScript 实现：`packages/typescript`（npm 包 `quanttide-auth`）。
+- 实现位置：Go 为 `packages/go`，TypeScript 为 `packages/typescript`（npm 包 `quanttide-auth`），React 绑定为 `packages/react`（npm 包 `react-quanttide-auth`）。
 
 ## 版本与兼容
 

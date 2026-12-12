@@ -1,0 +1,19 @@
+package identity
+
+import "strings"
+
+// authBasePath 身份云挂在业务云 API 网关下的路径。
+const authBasePath = "/qtcloud-auth"
+
+// AuthBaseURL 从业务云的 API 网关基址派生身份云基址。
+//
+// 四个业务仓都在各自的 Config 里写过同一句 TrimRight + 拼接，这段约定归包。
+// 入参为空时返回空串，让 New("") 之后的回查按 ErrUpstream 报错，
+// 而不是拿一个相对路径去发请求。
+func AuthBaseURL(apiBaseURL string) string {
+	base := strings.TrimRight(strings.TrimSpace(apiBaseURL), "/")
+	if base == "" {
+		return ""
+	}
+	return base + authBasePath
+}
