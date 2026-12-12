@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-12
+
 ### 新增
 
 - 新增 `api-references/typescript.md` 与 `api-references/react.md`：补齐 `quanttide-auth`、`react-quanttide-auth` 的类、方法、类型、失败语义与端点映射。
+
+### 变更
+
+- 站点首页与 MyST TOC 的 API 参考加入 TypeScript、React。
 
 ## [0.1.0-beta.1] - 2026-12-12
 
