@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.0-alpha.9] - 2026-12-13
+
+- 依赖对齐 `quanttide-auth` `0.1.0-beta.2`（精确锁定：正式版 0.1.0 已存在，用 `^` 会解析回不含新方法的旧包）。
+
 ## [0.1.0-alpha.8] - 2026-12-13
 
 - 依赖 `quanttide-auth` 精确锁定 `0.1.0-alpha.8`（正式版 0.1.0 已存在，用 `^` 会解析回旧包），`UserInfo` 随 SDK 带上 `email_verified` / `is_active` / `updated_at`。
