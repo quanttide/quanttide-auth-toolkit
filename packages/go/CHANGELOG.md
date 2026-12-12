@@ -2,10 +2,21 @@
 
 ## [Unreleased]
 
+## [0.1.1-alpha.2] - 2026-12-12
+
 ### 新增
 
 - `identity.WWWAuthenticate(err)` 与四个挑战常量：401/403 补上 `WWW-Authenticate`（RFC 6750 §3），`WriteHTTPError` 自动带头；`pkg/middleware` 的 401/403 同步带上。头里的 `error_description` 只用 ASCII，中文文案留在响应体。
 - `identity.AuthBaseURL(apiBaseURL)`：从业务云的 API 网关基址派生身份云基址（网关下的 `/qtcloud-auth`），收掉四个业务仓各自写过的 `TrimRight` + 拼接。入参为空返回空串，让回查按 `ErrUpstream` 报错，不发相对路径请求。
+
+### 破坏点
+
+无。新增函数与常量，已有符号未改。唯一的行为变化是 `WriteHTTPError` 与 `pkg/middleware` 的 401/403 响应多了 `WWW-Authenticate` 头（响应体不变），这对客户端是加量不加价，但按规范属于响应变化，记在此处。
+
+### 迁移动作
+
+- 自己渲染响应体的服务，在 401/403 上补 `identity.WWWAuthenticate(err)`（403 用 `identity.ChallengeInsufficientScope`），否则声明支持 Bearer 的客户端拿不到 challenge；
+- 各仓 `Config` 里的 `AuthBase()` 换成 `identity.AuthBaseURL(c.APIBaseURL)`，行为一致（含空值与尾斜杠处理）。
 
 ## [0.1.1-alpha.1] - 2026-12-12
 

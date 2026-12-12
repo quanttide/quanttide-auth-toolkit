@@ -50,7 +50,7 @@ AUTH_API_BASE_URL=https://api.quanttide.com go run .
 curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 ```
 
-错误响应不用自己拼：`identity.WriteHTTPError(w, err)` 写出 `{"error":{"code":"token_revoked","message":"令牌已撤销，请重新创建"}}` 这个形状，四类语义的状态码与 code 都由包里定。要保留自己的响应体形状（比如一层的 `{"error":"..."}`），改调 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染——既有业务仓就是这么做的，写法见附录 A。
+错误响应不用自己拼：`identity.WriteHTTPError(w, err)` 写出 `{"error":{"code":"token_revoked","message":"令牌已撤销，请重新创建"}}`，并给 401 补上 `WWW-Authenticate`。状态码、code、挑战头都由包里定，详见第四步。要保留自己的响应体形状（比如一层的 `{"error":"..."}`），改调 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染——既有业务仓就是这么做的，写法见附录 A。
 
 ## 装
 
@@ -59,27 +59,37 @@ curl -H "Authorization: Bearer qtpat_..." localhost:8080/me
 新服务照抄这个版本：
 
 ```bash
-go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1-alpha.1
+go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1-alpha.2
 ```
 
 `go.mod` 里落成（`require` 与 `go get` 的版本号都不带 `v` 前缀）：
 
 ```
-require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.1
+require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
 ```
 
-`v0.1.1-alpha.1` 起才有 `identity.HTTPError` / `WriteHTTPError`；`v0.1.0` 及更早只给四类错误语义，映射得自己写。当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓 pin 的版本列在附录 A——都还没升到这一版。
+要认清版本带上什么：
+
+| 版本 | 有什么 |
+|------|--------|
+| `v0.1.1-alpha.1` 起 | `identity.HTTPError` / `WriteHTTPError`：四类语义的对外映射，不用自己写 switch |
+| `v0.1.1-alpha.2` 起 | `identity.AuthBaseURL`：从网关基址派生身份云基址；`WriteHTTPError` 与中间件补 `WWW-Authenticate` |
+| `v0.1.0` 及更早 | 只有四类错误语义（`Err*`），状态码、响应体、响应头全得自己定 |
+
+当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓还都停在这之前，等于手上的包里没有上面这些函数，映射与基址派生仍各自写着。
 
 ## 两条路线怎么选
 
-| 路线 | 什么时候用 |
-|------|------------|
-| 回查 `/userinfo`（`pkg/identity`） | 默认。JWT 与不透明长期令牌（`qtpat_`）通吃；长期令牌没有签名可验，只有这条路 |
-| 本地验签（`pkg/tokenverify` + `pkg/jwks`） | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
+「这个 token 是谁」的答案只有两个来源：
 
-请求上可能带 `qtpat_` 开头的长期令牌，就必须回查；确认只接 JWT，才够条件走本地验签。两条路线并列，不互相封装——不要在上层再造一个「统一 Verifier」。
+| 路线 | 答案从哪来 | 什么时候用 |
+|------|-----------|------------|
+| 回查 `/userinfo`（`pkg/identity`） | 把 token 发给身份云，问它 | 默认。JWT 与不透明长期令牌（`qtpat_`）通吃 |
+| 本地验签（`pkg/tokenverify` + `pkg/jwks`） | 用密钥或公钥自己验、自己读 | 手里已有密钥或公钥、只接 JWT、愿意省掉一跳 |
 
-下面先讲回查，本地验签在路线二。
+判据一句话：请求上可能带 `qtpat_` 开头的长期令牌，就必须回查——那是不透明串，本地没有签可验；确认只接 JWT，才够条件走本地验签。
+
+两条路线并列，不互相封装——不要在上层再造一个「统一 Verifier」。下面先讲回查，本地验签在路线二。
 
 ## 路线一：回查（五步）
 
@@ -131,7 +141,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 - 200 且 `sub` 非空才算成功。`sub` 空按上游异常处理（`ErrUpstream`），不拿用户名当主键，也不放行；
 - `ctx` 用 `r.Context()`，客户端断开时上游请求一起取消。
 
-### 第四步 失败映射（包里已定，不再自己写）
+### 第四步 失败映射与挑战头（包里已定）
 
 包把四类语义到 HTTP 的换算定死了，开头示例那行就是全部代码：
 
@@ -142,15 +152,23 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 | `identity.ErrTokenExpired` | 上游 401 且 `{"error":"token_expired"}` | 401 `token_expired` |
 | `identity.ErrUpstream` | 网络错误、超时、非 200/401/403 状态码、响应不是 JSON、`sub` 为空、`BaseURL` 没配 | 502 `auth_upstream_unavailable` |
 
-`HTTPError` 只算不写，返回 `(status, code, message)`；`WriteHTTPError` 再把它写成固定形状。传进来的既不是四类之一、也不能 `errors.Is` 到它们时，一律 502，不放行。
+传进来的既不是四类之一、也不能 `errors.Is` 到它们时，一律 502，不放行。
 
-401 还会自动带上 `WWW-Authenticate`（RFC 6750 §3）：没带凭据时只有 `Bearer`，凭据无效/过期/撤销附 `error="invalid_token"`。自己渲染响应体的服务，用 `identity.WWWAuthenticate(err)` 取同一个头值；403 用 `identity.ChallengeInsufficientScope`。头的 `error_description` 只能是 ASCII，所以里面是英文，中文文案留在响应体。
+401 还会自动带上 `WWW-Authenticate`（RFC 6750 §3），否则声明支持 Bearer 的客户端拿不到 challenge：
+
+| 情形 | 头 |
+|------|----|
+| 没带凭据（根本没向上游发请求） | `Bearer`，规范要求此时不附错误信息 |
+| 凭据无效 / 过期 / 撤销 | `Bearer error="invalid_token", error_description="..."` |
+| 已认证但权限不足（403） | `Bearer error="insufficient_scope", error_description="..."` |
+
+头里的 `error_description` 只能是 ASCII（RFC 6749 的 `NQSCHAR`），所以那里是英文；中文文案在响应体的 `message` 里。
+
+自己渲染响应体的用法：`identity.HTTPError(err)` 取 `(status, code, message)`，`identity.WWWAuthenticate(err)` 取同一个头值；403 用 `identity.ChallengeInsufficientScope`。
 
 要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`（字段 `Kind`、`Code`、`Status`）。
 
-不用自己写映射，也就不必担心踩这三条：只按 `errors.Is` 分支、不按状态码 switch（前三类都是 401）、未知错误落 502 而非放行。
-
-既有四个仓的写法（一层还两层响应体、码用空格还是下划线）见附录 A。
+既有四个仓的写法与包里这套不同（一层还两层响应体、码用空格还是下划线），差异见附录 A。
 
 ### 第五步 用哪些字段
 
@@ -200,6 +218,8 @@ if err != nil {
 | `Issuer` / `Audience` | 非空则校验 `iss` / `aud` |
 | `Now` | 注入时钟，测试用 |
 
+身份云当前没有发布 JWKS，走本地验签要人工分发公钥 PEM——这也是这条路线只在确实需要时用的原因。
+
 签发服务间令牌用 `servicetoken`：
 
 ```go
@@ -223,7 +243,7 @@ handler := authmw.RequireAuth(verifier)(http.HandlerFunc(func(w http.ResponseWri
 
 `RequireAuth` 认 `Authorization: Bearer <token>`，也认服务间用的 `X-Service-Token`，验过把 `Identity{Subject, Roles, Permissions, Claims}` 注入上下文；`RequirePermission(checker, permission)` 在它之后判权限，先看令牌里的 `permissions`，没有再问 `rbac.PermissionChecker`。
 
-失败口径是现成的，不用读源码也能对：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。响应体是一层 `{"error":"..."}`，与回查路线 `identity.WriteHTTPError` 的两层体不同——这是两条路线各自的对外口径，按路线选一套即可；同一服务要混用两条路线，在外层自己改写一次。两边的 401/403 都带 `WWW-Authenticate`，这一点一致。
+失败口径是现成的：无令牌、或验签失败 → 401 `{"error":"unauthorized"}`；`FromContext` 取不到身份 → 401；令牌权限不够且 checker 判不通过（或 checker 为 `nil`）→ 403 `{"error":"forbidden"}`；checker 自己报错 → 500 `{"error":"permission lookup failed"}`。401/403 同样带 `WWW-Authenticate`，与回查路线一致；响应体是一层 `{"error":"..."}`，与 `identity.WriteHTTPError` 的两层体不同——这是两条路线各自的对外口径，按路线选一套即可，混用就在外层改写一次。
 
 ## 单测：本地没有身份云就跑假服务
 
@@ -269,7 +289,7 @@ func TestUserInfo(t *testing.T) {
 }
 ```
 
-用这个假服务起自己的 handler，就能覆盖 `token_revoked`、`token_expired`、未知码三个分支。
+用这个假服务起自己的 handler，还能顺带断言 401 上的 `WWW-Authenticate`。
 
 本地验签路线不用起服务：`tokenverify.Config{HMACSecret: "secret"}` 造一个 token 直接验，需要固定时间时注入 `Now`。
 
@@ -282,7 +302,8 @@ func TestUserInfo(t *testing.T) {
 | 所有受保护请求 401 | `Authorization` 头没转发，或不是 Bearer 方案 | handler 里原样传 `r.Header.Get("Authorization")` |
 | 401，但用户说刚登录 | 长期令牌被撤销或过期 | `errors.As` 取 `*identity.Error` 看 `Code`；这两类该提示重建令牌 |
 | 502 集中在冷启动第一个请求 | 默认 5 秒超时不够首次 TLS 握手 | 注入 15 秒客户端（判据见第二步） |
-| 持续 502 | 上游不可达、DNS、网关路径错 | 查 `AuthBase()` 派生结果与网络；不要改成放行 |
+| 持续 502 | 上游不可达、DNS、网关路径错 | 查 `AuthBaseURL` 的派生结果与网络；不要改成放行 |
+| 客户端报「拿不到认证挑战」 | 401/403 少了 `WWW-Authenticate` | 自己渲染响应体时同步调 `identity.WWWAuthenticate` |
 | 时有时无的 401 | 业务侧按状态码或字符串分支 | 改回 `errors.Is` |
 
 ## 附录 A 现有实现对照
@@ -297,11 +318,11 @@ func TestUserInfo(t *testing.T) {
 | qtdata | `pkg/identity` | 配方认领以 `sub` 记录认领人 | `QTDATA_API_BASE_URL`（兼容 `API_BASE_URL`） |
 | qtcloud-pay | `pkg/tokenverify` + `pkg/servicetoken` | HS256 验签与服务间令牌签发 | — |
 
-四仓的网关基址默认值都是 `https://api.quanttide.com`。各仓 pin 的版本一律以其 `go.mod` 为准，本页不记账。上表四行都还在 `v0.1.1-alpha.1` 之前，也就是说它们手上的包里没有 `HTTPError` / `WriteHTTPError` / `AuthBaseURL`，映射与基址派生仍各自写着（差异见下面两张表）。除上表外，各仓与本页默认写法的具体差别：
+四仓的网关基址默认值都是 `https://api.quanttide.com`。各仓 pin 的版本一律以其 `go.mod` 为准，本页不记账。上表四行的版本都还在 `v0.1.1-alpha.2` 之前，也就是说它们手上的包里没有 `HTTPError` / `WriteHTTPError` / `AuthBaseURL`，映射与基址派生仍各自写着（差异见下面两张表）。除上表外，各仓与本页默认写法的具体差别：
 
 - 客户端超时：四仓都用默认 5 秒；qtadmin 在首次上线时碰上冷启动第一个请求 502，之后改成注入 15 秒客户端。
 - `/me` 写回：qtclass、qtadmin 直接 `writeJSON(w, http.StatusOK, user)`，不裁剪字段。
-- 属主判定：qtdata 直接比 `sub`，没引入别的抽象：
+- 属主判定：qtdata 直接比 `sub`，没走 `owner.MatchSubject`：
 
   ```go
   if claim.Owner != user.Sub {
@@ -329,5 +350,5 @@ func TestUserInfo(t *testing.T) {
 - 新版本发布用人类 tag `go/vX.Y.Z`；CI 跑 build / vet / test 后自动建 `packages/go/vX.Y.Z` 模块别名 tag；
 - 预发布（`-alpha.N` / `-beta.N`）同样走这条线：人类 tag 与别名 tag 都推，`go get` 能直接拉到，不需要等正式版；
 - 新代码一律先进预发布，正式版只收口（不装新代码）；
-- alpha/beta 阶段允许破坏性变更，升级前读 CHANGELOG 的失败语义段；
+- alpha/beta 阶段允许破坏性变更，升级前读 CHANGELOG 的「破坏点」与「迁移动作」两节；
 - 失败语义、端点、存储约定变更会在同一次提交内同步 `docs/toolkit-contract.md`，两者不一致时以契约文档为准。
