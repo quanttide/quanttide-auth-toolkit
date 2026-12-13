@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1-alpha.1] - 2026-12-14
+
+- 默认身份云地址不再读 `VITE_` 前缀变量（仓库约定禁止该前缀）：改读 `QTCLOUD_AUTH_BASE_URL`；未注入时按模式取——开发模式 `http://localhost:8080`，正式构建 `https://api.quanttide.com/qtcloud-auth`。页面要指别的地址，直接给 `AuthClient` 传 `baseUrl`。
+- 版本线接在 `0.1.0` 之后：`0.1.0-alpha.8`、`0.1.0-beta.2` 的号低于已发布的 `0.1.0`，npm 上装不到，不再续用。
+
 ## [0.1.0-beta.2] - 2026-12-13
 
 - 覆盖 `0.1.0-beta.1`：那一版误发（不按预发布递进规则，从 `alpha.7` 直接跳 `beta.1`），本版按 `beta` 序列重发，内容与 `0.1.0-alpha.8` 一致——`UserInfo` 补 `email_verified` / `is_active` / `updated_at`，新增 `sendEmailCode()` / `verifyEmail(code)`，`DISABLED_HINT` 本地化停用提示。
