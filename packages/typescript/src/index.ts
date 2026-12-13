@@ -50,9 +50,19 @@ function retryHint(attempt: number, retries: number): string {
 type ImportMetaLike = { env?: Record<string, string | undefined> }
 const metaEnv = (import.meta as unknown as ImportMetaLike).env
 
-/** 默认身份云地址：构建注入 VITE_QTCLOUD_AUTH_BASE_URL，未注入则本地联调 localhost */
+/** 本地联调地址：开发模式下的缺省 */
+const LOCAL_BASE_URL = 'http://localhost:8080'
+
+/** 生产地址：身份云自己的固定入口，与 api.quanttide.com 上的网关一致 */
+const PROD_BASE_URL = 'https://api.quanttide.com/qtcloud-auth'
+
+/**
+ * 默认身份云地址：构建注入 QTCLOUD_AUTH_BASE_URL 优先（不带 VITE_ 前缀，仓库约定），
+ * 未注入时按模式取——开发模式回本地联调，正式构建回生产入口。
+ * 页面要指别的地址，就直接给 AuthClient 传 baseUrl。
+ */
 export const DEFAULT_BASE_URL: string =
-  metaEnv?.VITE_QTCLOUD_AUTH_BASE_URL ?? 'http://localhost:8080'
+  metaEnv?.QTCLOUD_AUTH_BASE_URL?.trim() || (metaEnv?.DEV ? LOCAL_BASE_URL : PROD_BASE_URL)
 
 /** 登录异常：携带状态码与服务端错误信息 */
 export class AuthError extends Error {

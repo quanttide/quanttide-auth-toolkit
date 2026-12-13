@@ -20,7 +20,7 @@ npm install quanttide-auth
 |------|----------|------|
 | `WAKING_HINT` | `认证服务正在唤醒（首次访问约 1 分钟），请稍后重试` | 唤醒重试耗尽后的终态提示 |
 | `CREDENTIAL_HINT` | `账号或密码错误` | `/oauth/token` 返回 401 时的统一文案 |
-| `DEFAULT_BASE_URL` | `VITE_QTCLOUD_AUTH_BASE_URL`，未注入时 `http://localhost:8080` | 默认身份云地址 |
+| `DEFAULT_BASE_URL` | 构建注入 `QTCLOUD_AUTH_BASE_URL`；未注入时开发模式 `http://localhost:8080`、正式构建 `https://api.quanttide.com/qtcloud-auth` | 默认身份云地址 |
 
 ## AuthError
 

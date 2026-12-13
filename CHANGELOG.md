@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- TypeScript 包的默认地址不再读 `VITE_` 前缀变量（仓库约定禁止该前缀）：改为 `QTCLOUD_AUTH_BASE_URL`；未注入时按模式取——开发模式 `http://localhost:8080`，正式构建 `https://api.quanttide.com/qtcloud-auth`
+
 ## [0.1.0-beta.1] - 2026-12-12
 
 ### 文档
