@@ -2,9 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.1-alpha.1] - 2026-12-14
+
 ### Changed
 
-- TypeScript 包的默认地址不再读 `VITE_` 前缀变量（仓库约定禁止该前缀）：改为 `QTCLOUD_AUTH_BASE_URL`；未注入时按模式取——开发模式 `http://localhost:8080`，正式构建 `https://api.quanttide.com/qtcloud-auth`
+- TypeScript 包的默认地址不再读 `VITE_` 前缀变量（仓库约定禁止该前缀）：改为 `QTCLOUD_AUTH_BASE_URL`；未注入时按模式取——开发模式 `http://localhost:8080`，正式构建 `https://api.quanttide.com/qtcloud-auth`。
+- 版本线接在 `0.1.0` 之后：`0.1.0-alpha.8`、`0.1.0-beta.2` 两个号低于已发布的 `0.1.0`，npm 上装不到，不再续用。
 
 ## [0.1.0-beta.1] - 2026-12-12
 
