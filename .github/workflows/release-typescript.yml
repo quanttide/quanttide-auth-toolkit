@@ -59,9 +59,22 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - run: npm publish
+      # 预发布不抢 latest：按版本号里的段位给 dist-tag（-alpha.N → alpha，-beta.N → beta，
+      # -rc.N → rc），正式版才落 latest。否则 0.1.1-alpha.1 这类号会顶掉 latest，
+      # 没写版本的安装方直接装到预发布。
+      - name: publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_API_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$VERSION" in
+            *-alpha.*) TAG=alpha ;;
+            *-beta.*)  TAG=beta ;;
+            *-rc.*)    TAG=rc ;;
+            *)         TAG=latest ;;
+          esac
+          echo "publish ${VERSION} with dist-tag ${TAG}"
+          npm publish --tag "$TAG"
 
       # 发出去不等于别人装得上：新版本 tarball 在官方 CDN 有数分钟传播延迟，
       # 这里轮询到 200 才算发布完成，避免使用方 install 时踩 notarget/404。
