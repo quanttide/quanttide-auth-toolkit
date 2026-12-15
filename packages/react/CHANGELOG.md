@@ -6,11 +6,7 @@
 - 升级 `quanttide-auth` 依赖至 0.1.2
 
 ### Fixed
-- TypeScript 类型定义中的登录凭证错误处理新增对 400 `invalid_grant`（RFC 6749 §5.2）的兼容，并保留对旧版 401 的支持
-
-## [Unreleased]
-
-- 依赖升 `quanttide-auth` `0.1.2`：登录凭证错误兼容 400 `invalid_grant`（兼容旧版 401）。
+- 登录凭证错误兼容 400 `invalid_grant`（兼容旧版 401）：旧版依赖 0.1.1 只认 401，导致登录失败提示回退。
 
 ## [0.1.1] - 2026-12-14
 
