@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.0] - 2026-12-15
+
+### Added
+- Go SDK 正式版提供失败映射、挑战头处理与基址派生等能力
+
+### Changed
+- Go SDK 统一术语与文档描述方式，结束 alpha 与 beta 版本系列的迭代
+- TypeScript 端默认地址不再读取带 `VITE_` 前缀的环境变量
+
+### Fixed
+- TypeScript 端登录凭证错误兼容 `400 invalid_grant`（RFC 6749 §5.2），同时保留对旧版 `401` 的兼容
+
 ## [Unreleased]
 
 ## [0.1.0-beta.3] - 2026-12-12
