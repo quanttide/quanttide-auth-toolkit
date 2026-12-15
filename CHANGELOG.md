@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.1.2] - 2026-12-15
+
+### Added
+- TypeScript 账号信息补充 email_verified / is_active / updated_at 字段，并新增发送验证码与验证邮箱方法
+- 新增 STATUS.md，用于记录各 scope 的状态快照
+- 在包内 CHANGELOG 中补充预发布版本的版本节，并在发版流程中明确「预发布不许跳版本」的约束
+
+### Changed
+- TypeScript 与 React 包版本升至 0.1.2，React 对 quanttide-auth 的依赖同步升至 0.1.2
+- Go 侧完成 0.1.1 正式版的收尾，失败映射、挑战头与基址派生按正式版规范维护，术语与文档说明统一
+- TypeScript 默认服务地址不再读取带 VITE_ 前缀的环境变量
+- 优化 CI 发布流程：预发布版本按阶段分配 dist-tag，且不占用 latest；已发布版本会被幂等跳过；并移除 tarball 轮询校验
+- 调整文档结构：将开发指南移至 API 参考之前，并对示例数据脱敏
+
+### Fixed
+- 修复登录凭证错误处理，兼容 400 invalid_grant 响应，并兼容旧版 401
+- 停用提示改为本地化文案
+- 清理 0.1.2 CHANGELOG 中的重复段落
+
+### Removed
+- 移除 MyST 目录中的 Go 接入指南分组
+
 ## [Unreleased]
 
 ### Fixed
