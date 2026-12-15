@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- 依赖升 `quanttide-auth` `0.1.2`：登录凭证错误兼容 400 `invalid_grant`（兼容旧版 401）。
+
 ## [0.1.1] - 2026-12-14
 
 - 依赖固定 `quanttide-auth` `0.1.1`（精确版本，不给范围）：该版默认地址读 `QTCLOUD_AUTH_BASE_URL`，不再读 `VITE_` 前缀变量。
