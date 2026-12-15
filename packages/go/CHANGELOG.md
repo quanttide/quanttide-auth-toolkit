@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.1-beta.1] - 2026-12-15
+
+收口 `0.1.1-alpha.2`，API 与行为一致，无新增变更。文档与包注释的术语统一为 auth 规范说法：接入方 / authorization server / resource server、access token / personal access token（PAT）、userinfo 校验与本地验签；requirements / specification / toolkit-contract 移入 `docs/dev-guide/`。
+
+### 破坏点
+
+无。
+
+### 迁移动作
+
+无。
+
 ## [0.1.1-alpha.2] - 2026-12-12
 
 ### 新增

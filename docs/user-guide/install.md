@@ -7,22 +7,23 @@
 新服务照抄这个版本：
 
 ```bash
-go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1-alpha.2
+go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1-beta.1
 ```
 
 `go.mod` 里落成（`require` 与 `go get` 的版本号都不带 `v` 前缀）：
 
 ```
-require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-alpha.2
+require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1-beta.1
 ```
 
 ## 版本带上什么
 
 - `v0.1.1-alpha.1` 起：`identity.HTTPError` / `WriteHTTPError`，四类语义的对外映射，不用自己写 switch。
 - `v0.1.1-alpha.2` 起：`identity.AuthBaseURL` 从网关基址派生身份云基址；`WriteHTTPError` 与中间件补 `WWW-Authenticate`。
+- `v0.1.1-beta.1` 起：收口 alpha 线，API 与行为同 `v0.1.1-alpha.2`，无新增变更。
 - `v0.1.0` 及更早：只有四类错误语义（`Err*`），状态码、响应体、响应头全得自己定。
 
-当前在 alpha 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓还都停在这之前，等于手上的包里没有上面这些函数，映射与基址派生仍各自写着。
+当前在 beta 线上，破坏性变更允许，但会在 CHANGELOG 里写明破坏点与迁移动作，升版前读那两节。现有各仓还都停在这之前，等于手上的包里没有上面这些函数，映射与基址派生仍各自写着。
 
 字段与函数签名的完整清单见 [Go API 参考](../api-references/go.md)。
 

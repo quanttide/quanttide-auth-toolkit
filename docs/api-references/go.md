@@ -429,6 +429,7 @@ var ErrInvalidInput error // servicetoken: invalid input
 |------|-----|
 | `v0.1.1-alpha.1` 起 | `identity.HTTPError`、`identity.WriteHTTPError` 与 `Code*` 常量 |
 | `v0.1.1-alpha.2` 起 | `identity.AuthBaseURL`；`WriteHTTPError` 与中间件补 `WWW-Authenticate`；`Challenge*` 常量 |
+| `v0.1.1-beta.1` 起 | 收口 alpha 线，API 与 `v0.1.1-alpha.2` 一致，无新增变更 |
 | `v0.1.0` 及更早 | 只有 `identity.Err*` 四类错误语义，状态码、响应体、响应头由使用方自定 |
 
 alpha/beta 阶段允许破坏性变更；升级前读 `packages/go/CHANGELOG.md` 的「破坏点」与「迁移动作」。
