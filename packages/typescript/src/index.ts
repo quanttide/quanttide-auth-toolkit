@@ -87,7 +87,7 @@ export interface UserInfo {
   email_verified: boolean
   phone: string
   nickname: string
-  /** 账号是否可用；false 表示已停用（停用后请求一律 401 account_disabled） */
+  /** 账号是否可用；false 表示已停用（受保护资源请求一律 401 account_disabled） */
   is_active: boolean
   /** 账号最后修改时间（RFC 3339）；建号时与创建时间同值 */
   updated_at: string
@@ -385,14 +385,15 @@ export class AuthClient {
         password,
       }),
     })
-    if (!resp.ok) {
-      // /oauth/token 的 401 恒为凭证不通过（invalid_grant）：给用户中文口径，
-      // 服务端那段英文 OAuth 原文留在网络面板/日志，不进界面
-      if (resp.status === 401) {
-        throw new AuthError(CREDENTIAL_HINT, 401)
-      }
-      throw new AuthError(await errorMessage(resp), resp.status)
-    }
+    		if (!resp.ok) {
+    			const body = await errorBody(resp)
+    			// /oauth/token 的凭证不通过：RFC 6749 §5.2 规定为 400 invalid_grant（兼容旧版 401）；
+    			// 给用户中文口径，服务端那段英文 OAuth 原文留在网络面板/日志，不进界面
+    			if (resp.status === 401 || (resp.status === 400 && body.error === 'invalid_grant')) {
+    				throw new AuthError(CREDENTIAL_HINT, resp.status)
+    			}
+    			throw new AuthError(errorMessageFrom(body, resp.status), resp.status)
+    		}
     const body = (await resp.json()) as { access_token?: string }
     if (!body.access_token) {
       throw new AuthError('登录响应缺少 access_token')
@@ -416,20 +417,29 @@ function decodeBase64Url(segment: string): string {
   return new TextDecoder().decode(bytes)
 }
 
+type ErrorBody = {
+  error_description?: string
+  error?: string
+  message?: string
+  detail?: string
+}
+
+async function errorBody(resp: Response): Promise<ErrorBody> {
+  try {
+    return (await resp.json()) as ErrorBody
+  } catch {
+    return {}
+  }
+}
+
+function errorMessageFrom(body: ErrorBody, status: number): string {
+  return body.error_description ?? body.error ?? body.message ?? body.detail ?? `HTTP ${status}`
+}
+
 // 服务端错误字段的实际形状不统一：OAuth 风格 error/error_description、
 // 网关或框架风格 message/detail。宽容读取，避免把可读原因吞成「HTTP 401」。
 async function errorMessage(resp: Response): Promise<string> {
-  try {
-    const body = (await resp.json()) as {
-      error_description?: string
-      error?: string
-      message?: string
-      detail?: string
-    }
-    return body.error_description ?? body.error ?? body.message ?? body.detail ?? `HTTP ${resp.status}`
-  } catch {
-    return `HTTP ${resp.status}`
-  }
+  return errorMessageFrom(await errorBody(resp), resp.status)
 }
 
 function sleep(ms: number): Promise<void> {

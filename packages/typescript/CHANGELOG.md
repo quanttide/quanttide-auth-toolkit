@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- 登录凭证错误兼容 400 `invalid_grant`（RFC 6749 §5.2，旧版服务端 401 仍兼容）：统一提示「账号或密码错误」，不重试。
+
 ## [0.1.1] - 2026-12-14
 
 - 默认身份云地址不再读 `VITE_` 前缀变量（仓库约定禁止该前缀）：改读 `QTCLOUD_AUTH_BASE_URL`；未注入时按模式取——开发模式 `http://localhost:8080`，正式构建 `https://api.quanttide.com/qtcloud-auth`。页面要指别的地址，直接给 `AuthClient` 传 `baseUrl`。

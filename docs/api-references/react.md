@@ -122,7 +122,7 @@ function Mine() {
 |------|------|------|
 | `AuthError` | `quanttide-auth` | 失败异常，带 `status` 与 `waking` |
 | `WAKING_HINT` | `quanttide-auth` | 唤醒重试耗尽后的终态提示 |
-| `CREDENTIAL_HINT` | `quanttide-auth` | 登录 401 的统一文案 |
+| `CREDENTIAL_HINT` | `quanttide-auth` | 登录凭证失败（400 `invalid_grant`，兼容旧版 401）的统一文案 |
 | `DEFAULT_BASE_URL` | `quanttide-auth` | 默认身份云地址 |
 | `UserInfo` | `quanttide-auth` | 账号信息 |
 | `LoginOptions` | `quanttide-auth` | 登录重试选项 |

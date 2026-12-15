@@ -149,7 +149,7 @@ describe('AuthProvider 登录与退出', () => {
   })
 
   it('登录失败（凭证错误）：状态不变，错误留给调用方', async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { error: 'invalid_grant' }))
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(400, { error: 'invalid_grant' }))
     renderWith(new MemoryStorage())
 
     await act(async () => {

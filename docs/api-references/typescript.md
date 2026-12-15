@@ -19,7 +19,7 @@ npm install quanttide-auth
 | 符号 | 值或来源 | 说明 |
 |------|----------|------|
 | `WAKING_HINT` | `认证服务正在唤醒（首次访问约 1 分钟），请稍后重试` | 唤醒重试耗尽后的终态提示 |
-| `CREDENTIAL_HINT` | `账号或密码错误` | `/oauth/token` 返回 401 时的统一文案 |
+| `CREDENTIAL_HINT` | `账号或密码错误` | `/oauth/token` 返回凭证失败（400 `invalid_grant`，兼容旧版 401）时的统一文案 |
 | `DEFAULT_BASE_URL` | 构建注入 `QTCLOUD_AUTH_BASE_URL`；未注入时开发模式 `http://localhost:8080`、正式构建 `https://api.quanttide.com/qtcloud-auth` | 默认身份云地址 |
 
 ## AuthError
@@ -123,7 +123,7 @@ class AuthClient {
 
 ### 方法行为
 
-`login` 发 `POST /oauth/token`，表单 `grant_type=password` + `username` / `password`。成功写入并返回 `access_token`。401 一律抛 `AuthError(CREDENTIAL_HINT, 401)`；其他失败取服务端文案。只有 `AuthError.waking`（502/503/504）才重试，默认最多 3 次、间隔 3000 ms；每次重试前调用 `options.onRetry`。
+`login` 发 `POST /oauth/token`，表单 `grant_type=password` + `username` / `password`。成功写入并返回 `access_token`。凭证失败（400 `invalid_grant`，兼容旧版 401）一律抛 `AuthError(CREDENTIAL_HINT, status)`；其他失败取服务端文案。只有 `AuthError.waking`（502/503/504）才重试，默认最多 3 次、间隔 3000 ms；每次重试前调用 `options.onRetry`。
 
 `register` 发 `POST /oauth/register`，JSON `username` / `password`。用户名 3—64 位、密码至少 6 位。成功写入并返回 `access_token`，注册即进登录态。常见失败（用户名被占用、用户名长度、密码长度、邮箱/手机号已注册）由包本地化；响应缺少 `access_token` 时抛 `AuthError`。
 
@@ -158,7 +158,7 @@ class AuthClient {
 
 失败统一抛 `AuthError`，`status` 带 HTTP 状态码。未持有 token 调账号接口时直接抛 401「未登录」，不发请求。
 
-登录 401 一律用 `CREDENTIAL_HINT`；其他端点的服务端错误按顺序读取响应体 `error_description`、`error`、`message`、`detail`，都取不到才降级为 `HTTP <status>`。
+登录凭证失败（400 `invalid_grant`，兼容旧版 401）一律用 `CREDENTIAL_HINT`；其他端点的服务端错误按顺序读取响应体 `error_description`、`error`、`message`、`detail`，都取不到才降级为 `HTTP <status>`。
 
 网关 502/503/504 视为共享 RDS Serverless 冷启动唤醒：`AuthError.waking` 为真；只有 `login` 内部自动重试，其他方法不重试。
 

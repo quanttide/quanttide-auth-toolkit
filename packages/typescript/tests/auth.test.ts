@@ -80,10 +80,10 @@ describe('AuthClient.login', () => {
     expect(String(init?.body)).toContain('grant_type=password')
   })
 
-  it('401：凭证不通过统一提示中文口径（不回显英文 OAuth 原文），不重试', async () => {
+  it('400 invalid_grant：凭证不通过统一提示中文口径（不回显英文 OAuth 原文），不重试', async () => {
     const client = newClient()
     vi.mocked(fetch).mockResolvedValueOnce(
-      jsonResponse(401, {
+      jsonResponse(400, {
         error: 'invalid_grant',
         error_description:
           'The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client',
@@ -92,8 +92,15 @@ describe('AuthClient.login', () => {
 
     const err = await client.login('u', 'p').catch((e) => e)
     expect(err).toBeInstanceOf(AuthError)
-    expect(err).toMatchObject({ status: 401, message: '账号或密码错误' })
+    expect(err).toMatchObject({ status: 400, message: '账号或密码错误' })
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  })
+
+  it('旧版 401：仍按凭证不通过处理', async () => {
+    const client = newClient()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(401, { error: 'invalid_grant' }))
+
+    await expect(client.login('u', 'p')).rejects.toMatchObject({ message: '账号或密码错误', status: 401 })
   })
 
   it('504 冷启动：自动唤醒重试后成功', async () => {
@@ -143,14 +150,14 @@ describe('AuthClient.login', () => {
 
   it('凭证错误不触发 onRetry', async () => {
     const client = newClient()
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(401, { error: 'invalid_grant' }))
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(400, { error: 'invalid_grant' }))
     const onRetry = vi.fn()
 
-    await expect(client.login('u', 'p', { onRetry })).rejects.toMatchObject({ status: 401 })
+    await expect(client.login('u', 'p', { onRetry })).rejects.toMatchObject({ status: 400 })
     expect(onRetry).not.toHaveBeenCalled()
   })
 
-  it('非 401 的业务失败：仍取服务端文案（message 字段也能取到）', async () => {
+  it('非凭证的业务失败：仍取服务端文案（message 字段也能取到）', async () => {
     const client = newClient()
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(400, { message: '缺少 username 参数' }))
 
