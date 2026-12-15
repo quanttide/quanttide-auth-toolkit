@@ -25,6 +25,6 @@ quanttide-auth-toolkit 各 scope 的当前状态快照（2026-12-15）。版本�
 ## 已知事项 / 待办
 
 - **`packages` 幽灵 scope**：`qtcloud-devops release status` 会把历史 `packages/go/*` 模块别名 tag 解析成额外的 `packages` scope 并显示「版本冲突」；属工具对旧标签命名的解析遗留，不影响 `go` / `typescript` / `react` / `docs` 的正常发布。
-- **Go 下游未升级**：各接入方 `go.mod` 仍停在 `v0.0.1` / `v0.1.0-alpha.2` / `v0.1.0`，尚未有仓升级到 `0.1.1` 线验证新 API。
+- **Go 下游验证**：`qtcloud-read` 已升级至 `v0.1.1-beta.1`，失败映射与基址派生收进包并跑通 provider 测试（接入方提交 `c2d7ba0`）；其余接入方仍停在 `v0.0.1` / `v0.1.0-alpha.2` / `v0.1.0`。
 - **docs 待发**：2 笔文档提交未打 `docs/v*` tag，但 main 已触发 Pages 部署。
 - **设计准则**：`AGENTS.md` 规定「尽可能集中封装」——两个以上使用方需一致的策略/文案/失败语义/存储约定归包；改行为须同步概念文档；改包必须跑绿（TS：`npm ci && npm run typecheck && npm test && npm run build`；Go：`go test ./...`）。
