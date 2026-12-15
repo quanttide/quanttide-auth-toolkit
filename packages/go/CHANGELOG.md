@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+本版收口 `0.1.1-beta.1`，包内容与之一致，无新增变更。`0.1.1` 线新增 `identity.HTTPError` / `WriteHTTPError` / `AuthBaseURL` / `WWWAuthenticate` 与挑战常量，`WriteHTTPError` 与 `pkg/middleware` 的 401/403 响应补 `WWW-Authenticate`。`pkg/identity` 的失败映射、挑战头与基址派生自本版起按正式版维护。
+
+### 破坏点
+
+无。
+
+### 迁移动作
+
+- 自写了 `writeAuthError` 一类 switch 的服务，整段换成 `identity.WriteHTTPError(w, err)`；要保留自有响应体形状的用 `identity.HTTPError(err)`；
+- 自己渲染响应体的服务，在 401/403 上补 `identity.WWWAuthenticate(err)`（403 用 `identity.ChallengeInsufficientScope`）；
+- 各仓 `Config` 里的 `AuthBase()` 换成 `identity.AuthBaseURL(c.APIBaseURL)`。
+
 ## [0.1.1-beta.1] - 2026-12-15
 
 收口 `0.1.1-alpha.2`，API 与行为一致，无新增变更。文档与包注释的术语统一为 auth 规范说法：接入方 / authorization server / resource server、access token / personal access token（PAT）、userinfo 校验与本地验签；requirements / specification / toolkit-contract 移入 `docs/dev-guide/`。
