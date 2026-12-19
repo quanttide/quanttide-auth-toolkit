@@ -1,6 +1,18 @@
 # ROADMAP
 
-## [0.2.0] — 规划中
+## [0.1.2] — 定稿
+
+### Added
+
+- [ ] `pkg/jwks`：未知 `kid` 触发 JWKS 刷新，带最小刷新间隔与 singleflight
+- [ ] `pkg/jwks`：上游拉取失败且已有缓存时继续使用旧密钥（stale-on-error）
+- [ ] `pkg/jwks`：以新选项/新构造器提供刷新与保活能力，保持 `NewCachedProvider` 原有默认行为不变
+- [ ] `pkg/jwks`：支持多块 PEM、PKIX 与 PKCS1 公钥解析
+- [ ] `pkg/jwks` / `pkg/tokenverify`：新增文件路径、原始 PEM、base64(PEM) 统一公钥加载入口，只增加新函数或可选字段
+- [ ] `pkg/identity`：可配置错误映射器，支持自定义 `(status, code, message)`，默认四个 `Code*` 常量与 `WWW-Authenticate` 保持原样
+- [ ] 文档：Go API 参考与 provider 迁移对照（`resolveKey`、`loadPublicKeys`、`mapAuthError` 对应替代）
+
+## [0.2.0] — 定稿
 
 ### Added
 
@@ -16,15 +28,3 @@
 - [ ] 统一 `pkg/middleware` 一层 `{"error":"..."}` 与 `pkg/identity` 两层 `{"error":{"code","message"}}` 响应体口径
 - [ ] 将 0.1.2 中以 opt-in 引入的 JWKS 未知 `kid` 刷新与故障保活提升为默认行为（如确认需要）
 - [ ] 破坏性变更在 CHANGELOG 与提交信息中写明破坏点和迁移动作
-
-## [0.1.2] — 规划中
-
-### Added
-
-- [ ] `pkg/jwks`：未知 `kid` 触发 JWKS 刷新，带最小刷新间隔与 singleflight
-- [ ] `pkg/jwks`：上游拉取失败且已有缓存时继续使用旧密钥（stale-on-error）
-- [ ] `pkg/jwks`：以新选项/新构造器提供刷新与保活能力，保持 `NewCachedProvider` 原有默认行为不变
-- [ ] `pkg/jwks`：支持多块 PEM、PKIX 与 PKCS1 公钥解析
-- [ ] `pkg/jwks` / `pkg/tokenverify`：新增文件路径、原始 PEM、base64(PEM) 统一公钥加载入口，只增加新函数或可选字段
-- [ ] `pkg/identity`：可配置错误映射器，支持自定义 `(status, code, message)`，默认四个 `Code*` 常量与 `WWW-Authenticate` 保持原样
-- [ ] 文档：Go API 参考与 provider 迁移对照（`resolveKey`、`loadPublicKeys`、`mapAuthError` 对应替代）
