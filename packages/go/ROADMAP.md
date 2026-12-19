@@ -12,6 +12,12 @@
 - [x] `pkg/identity`：可配置错误映射器，支持自定义 `(status, code, message)`，默认四个 `Code*` 常量与 `WWW-Authenticate` 保持原样
 - [x] 文档：Go API 参考与 provider 迁移对照（`resolveKey`、`loadPublicKeys`、`mapAuthError` 对应替代）
 
+## [0.1.3] — 定稿
+
+### Changed
+
+- [x] 最低 Go 版本降至 `1.18`（仅调整 `go` 指令与文档，API 与行为不变）
+
 ## [0.2.0] — 定稿
 
 ### Added

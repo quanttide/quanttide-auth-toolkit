@@ -1,6 +1,6 @@
 # Go API 参考
 
-模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，要求 `go 1.26.4`。本页是接口速查；接法与完整示例见 [Go 接入指南](../user-guide/index.md)。
+模块路径 `github.com/quanttide/quanttide-auth-toolkit/packages/go`，要求 `go 1.18`。本页是接口速查；接法与完整示例见 [Go 接入指南](../user-guide/index.md)。
 
 | 包 | 提供什么 |
 |----|----------|
@@ -490,6 +490,7 @@ var ErrInvalidInput error // servicetoken: invalid input
 | `v0.1.1` 起 | 收口 alpha 线，API 与 `v0.1.1-alpha.2` 一致，正式版 |
 | `v0.1.2-alpha.1` 起 | JWKS 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载；`identity.ErrorMapper` 自定义错误映射 |
 | `v0.1.2` 起 | 收口 `v0.1.2-alpha.1`，API 与之一致，正式版 |
+| `v0.1.3` 起 | 最低 Go 版本降至 `1.18`，API 无变化 |
 | `v0.1.0` 及更早 | 只有 `identity.Err*` 四类错误语义，状态码、响应体、响应头由使用方自定 |
 
 alpha/beta 阶段允许破坏性变更；升级前读 `packages/go/CHANGELOG.md` 的「破坏点」与「迁移动作」。

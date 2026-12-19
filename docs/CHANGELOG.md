@@ -15,6 +15,7 @@
 ## [Unreleased]
 
 ### Added
+- Go 文档同步 `v0.1.3`：最低 Go 版本由 `1.26.4` 降至 `1.18`，API 无变化
 - Go 文档同步 `v0.1.2`：JWKS 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载、`identity.ErrorMapper` 自定义错误映射
 
 ## [0.1.0-beta.3] - 2026-12-12
