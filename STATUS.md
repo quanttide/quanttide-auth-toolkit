@@ -2,7 +2,7 @@
 
 quanttide-auth-toolkit 各 scope 的当前状态快照（2026-12-19）。版本事实源在各 scope 的 tag 与 CHANGELOG；本文件只做快照，过时即刷新。
 
-> 最新提交：`345aa34` release(go): 0.1.2 正式版——收口 0.1.2-alpha.1，JWKS 刷新保活/公钥加载扩展/错误映射器按正式版维护
+> 最新提交：`e1cd52b` release(go): 0.1.2 正式版——收口 0.1.2-alpha.1，JWKS 刷新保活/公钥加载扩展/错误映射器按正式版维护
 > 工作区：干净
 
 ## 各 scope
