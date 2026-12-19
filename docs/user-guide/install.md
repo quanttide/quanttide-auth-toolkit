@@ -7,13 +7,13 @@
 新服务照抄这个版本：
 
 ```bash
-go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.1
+go get github.com/quanttide/quanttide-auth-toolkit/packages/go@v0.1.2
 ```
 
 `go.mod` 里落成（`require` 与 `go get` 的版本号都不带 `v` 前缀）：
 
 ```
-require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1
+require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.2
 ```
 
 ## 版本带上什么
@@ -21,10 +21,10 @@ require github.com/quanttide/quanttide-auth-toolkit/packages/go v0.1.1
 - `v0.1.1-alpha.1` 起：`identity.HTTPError` / `WriteHTTPError`，四类语义的对外映射，不用自己写 switch。
 - `v0.1.1-alpha.2` 起：`identity.AuthBaseURL` 从网关基址派生身份云基址；`WriteHTTPError` 与中间件补 `WWW-Authenticate`。
 - `v0.1.1` 正式版：收口 `0.1.1-beta.1`，API 与行为同 `v0.1.1-alpha.2`，无新增变更；`pkg/identity` 的失败映射、挑战头与基址派生自本版起按正式版维护。
-- `v0.1.2-alpha.1` 预发布：JWKS 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载；`identity.ErrorMapper` 自定义错误映射。均为增量，默认行为不变。
+- `v0.1.2` 正式版：收口 `v0.1.2-alpha.1`，API 与行为同 `v0.1.2-alpha.1`，无新增变更；JWKS 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载；`identity.ErrorMapper` 自定义错误映射。均为增量，默认行为不变。
 - `v0.1.0` 及更早：只有四类错误语义（`Err*`），状态码、响应体、响应头全得自己定。
 
-当前正式版为 `0.1.1`，预发布为 `0.1.2-alpha.1`；正式版只收口，不装新代码，后续新增先走预发布。升级前读 CHANGELOG 的「破坏点」与「迁移动作」两节；从 `0.1.0` 升级时把自写的失败映射与基址派生换成包内函数。
+当前正式版为 `0.1.2`；正式版只收口，不装新代码，后续新增先走预发布。升级前读 CHANGELOG 的「破坏点」与「迁移动作」两节；从 `0.1.0` 升级时把自写的失败映射与基址派生换成包内函数。
 
 字段与函数签名的完整清单见 [Go API 参考](../api-references/go.md)。
 

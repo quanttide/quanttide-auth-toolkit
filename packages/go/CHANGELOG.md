@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+收口 `0.1.2-alpha.1`，包内容与之一致，无新增变更。`0.1.2` 线新增 `pkg/jwks` 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载；`pkg/tokenverify` 可选启用刷新与保活；`pkg/identity` 可叠加 `ErrorMapper`。默认行为不变。
+
+### 破坏点
+
+无。
+
+### 迁移动作
+
+无。需要新能力时改用 `NewCachedProviderWithOptions` 或 `tokenverify.Config` 的新可选字段；需要自定义错误码时用 `ErrorMapper` 叠加规则。
+
 ## [0.1.2-alpha.1] - 2026-12-19
 
 ### 新增
