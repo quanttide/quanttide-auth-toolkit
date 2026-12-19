@@ -106,7 +106,7 @@ mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
 
 包把四类语义到 HTTP 的换算定死了，开头示例那行 `identity.WriteHTTPError(w, err)` 就是全部代码：`ErrUnauthorized` / `ErrTokenRevoked` / `ErrTokenExpired` → 401，`ErrUpstream` 与未知错误 → 502，且不放行。响应体形如 `{"error":{"code":"token_revoked","message":"令牌已撤销，请重新创建"}}`。401 由包自动补 `WWW-Authenticate`（RFC 6750 §3），头里只放 ASCII 文案；403 用 `identity.ChallengeInsufficientScope`。
 
-要自定义响应体时用 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染，状态码、`code` 与挑战头仍以包为准；要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`。完整映射表与挑战值常量见 [API 参考的「对外错误输出」](../api-references/go.md#对外错误输出)。
+要自定义响应体时用 `identity.HTTPError(err)` 取 `(status, code, message)` 自己渲染，状态码、`code` 与挑战头仍以包为准；要身份云原始错误码与状态码，用 `errors.As` 取 `*identity.Error`。接入方还有自己的领域错误（如 403、租户缺失）时，用 `identity.ErrorMapper` 在默认映射上叠加规则，再交给 `identity.WriteHTTPErrorWith` 写出，挑战头仍由包统一生成。完整映射表、映射器与挑战值常量见 [API 参考的「对外错误输出」](../api-references/go.md#对外错误输出)与[自定义错误映射](../api-references/go.md#自定义错误映射)。
 
 ## 第五步 用哪些字段
 

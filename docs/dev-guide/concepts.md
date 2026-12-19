@@ -67,7 +67,7 @@ middleware 先看令牌里的 `permissions`，命中直接放行；空数组或�
 - 权限数据源或 checker 自身异常：500。
 - 身份云不可达、超时、返回无法解析：502。
 
-远程校验的对外码固定为 `authorization_required` / `token_revoked` / `token_expired`（401）与 `auth_upstream_unavailable`（502），响应体两层 `{"error":{"code":"...","message":"..."}}`；`message` 是固定中文文案，判断只用 `code`。
+远程校验的对外码固定为 `authorization_required` / `token_revoked` / `token_expired`（401）与 `auth_upstream_unavailable`（502），响应体两层 `{"error":{"code":"...","message":"..."}}`；`message` 是固定中文文案，判断只用 `code`。默认换算不随接入方变化；接入方有领域错误（如 403、租户缺失）时，可在包提供的映射器上叠加自定义规则，规则先于默认映射匹配，挑战头仍按状态码由包统一生成。
 
 本地校验 middleware 的对外码是 `unauthorized`（401）、`forbidden`（403）、`permission lookup failed`（500），响应体一层 `{"error":"..."}`，没有 `code` 字段。
 
@@ -79,7 +79,9 @@ middleware 先看令牌里的 `permissions`，命中直接放行；空数组或�
 
 本地校验只接受明确支持的算法：RS256 与 HS256。`none` 与未知算法一律拒绝。
 
-RS256 用于 authorization server 签发的 access token，公钥来源三选一：静态 JWK/JWKS JSON、静态 RSA 公钥 PEM、远程 JWKS。三个来源可以同时配置，按 JWK、PEM、远程 JWKS 的顺序依次尝试，任一来源验过就通过，全部失败才判无效；来源格式解析失败在构造 verifier 时直接报错。
+RS256 用于 authorization server 签发的 access token，公钥来源三选一：静态 JWK/JWKS JSON、静态 RSA 公钥 PEM、远程 JWKS。三个来源可以同时配置，按 JWK、PEM、远程 JWKS 的顺序依次尝试，任一来源验过就通过，全部失败才判无效；来源格式解析失败在构造 verifier 时直接报错。PEM 支持多块与 PKIX / PKCS1，也可经 base64(PEM) 或文件路径加载。
+
+远程 JWKS 默认按 TTL 缓存，拉取失败时本次验签失败；可显式启用未知 `kid` 触发刷新与拉取失败时继续使用已有缓存，并配置最小刷新间隔。刷新与保活默认关闭，开启后不改变未配置使用方的行为。
 
 身份云当前没有发布 JWKS 端点，所以远程 JWKS 现在没有可取的公钥；实际做法是向身份云维护者索取 PEM，或从部署配置导出，人工注入环境变量或 KMS / secret manager，轮换时替换并重启进程。
 

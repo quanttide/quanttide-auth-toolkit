@@ -45,7 +45,9 @@ if err != nil {
 // claims.Subject 是用户标识；Roles / Permissions 是令牌自带的授权；Raw 是未标准化的原始 claims
 ```
 
-`tokenverify.Config` 的字段与取值见 [API 参考的 `Config`](../api-references/go.md#config)。要点：RS256 的 `StaticPublicJWK` / `StaticPublicPEM` / `JWKSURL` 三选一，都留空则该令牌一律 `ErrInvalidToken`；`Issuer` / `Audience` 非空才校验；`Now` 用于注入测试时钟。身份云当前没有发布 JWKS，走本地校验就得人工分发公钥 PEM——这也是远程校验作默认的原因之一。
+`tokenverify.Config` 的字段与取值见 [API 参考的 `Config`](../api-references/go.md#config)。要点：RS256 的 `StaticPublicJWK` / `StaticPublicPEM` / `StaticPublicPEMFile` / `JWKSURL` 至少配置一种，都留空则该令牌一律 `ErrInvalidToken`；`StaticPublicPEM` 支持多块 PEM、PKIX / PKCS1、base64(PEM) 与文件路径；`Issuer` / `Audience` 非空才校验；`Now` 用于注入测试时钟。
+
+远程 JWKS 默认按 TTL 刷新且拉取失败即本次验签失败；需要容忍上游短暂故障或支持密钥轮换时，可把 `JWKSRefreshOnUnknownKey`、`JWKSStaleOnError` 设为 `true`，并用 `JWKSMinRefreshInterval` 控制未知 `kid` 刷新与失败重试的最小间隔（默认 30 秒）。身份云当前没有发布 JWKS，走本地校验就得人工分发公钥 PEM——这也是远程校验作默认的原因之一。
 
 ## 签发服务间令牌
 

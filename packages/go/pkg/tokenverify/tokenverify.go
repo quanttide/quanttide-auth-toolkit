@@ -37,14 +37,21 @@ type Claims struct {
 
 // Config 汇总 token 验签配置。
 type Config struct {
-	HMACSecret      string
-	StaticPublicJWK string
-	StaticPublicPEM string
-	JWKSURL         string
-	JWKSCacheTTL    time.Duration
-	Issuer          string
-	Audience        string
-	Now             func() time.Time
+	HMACSecret          string
+	StaticPublicJWK     string
+	StaticPublicPEM     string
+	StaticPublicPEMFile string
+	JWKSURL             string
+	JWKSCacheTTL        time.Duration
+	// JWKSRefreshOnUnknownKey 在 JWKS 缓存没有令牌 kid 时主动刷新一次。
+	JWKSRefreshOnUnknownKey bool
+	// JWKSStaleOnError 拉取 JWKS 失败时继续使用已有缓存。
+	JWKSStaleOnError bool
+	// JWKSMinRefreshInterval 未知 kid 强制刷新或失败重试的最小间隔。
+	JWKSMinRefreshInterval time.Duration
+	Issuer                 string
+	Audience               string
+	Now                    func() time.Time
 }
 
 // Verifier 本地验签 RS256 身份云令牌与 HS256 服务间令牌。
@@ -75,14 +82,27 @@ func New(cfg Config) (*Verifier, error) {
 		v.providers = append(v.providers, jwks.NewStaticProvider(keys))
 	}
 	if strings.TrimSpace(cfg.StaticPublicPEM) != "" {
-		key, err := jwks.ParseRSAPublicPEM(cfg.StaticPublicPEM)
+		keys, err := jwks.LoadRSAPublicKeys(cfg.StaticPublicPEM)
 		if err != nil {
 			return nil, err
 		}
-		v.providers = append(v.providers, jwks.NewStaticProvider([]jwks.Key{key}))
+		v.providers = append(v.providers, jwks.NewStaticProvider(keys))
+	}
+	if strings.TrimSpace(cfg.StaticPublicPEMFile) != "" {
+		keys, err := jwks.ReadRSAPublicPEMFile(cfg.StaticPublicPEMFile)
+		if err != nil {
+			return nil, err
+		}
+		v.providers = append(v.providers, jwks.NewStaticProvider(keys))
 	}
 	if strings.TrimSpace(cfg.JWKSURL) != "" {
-		v.providers = append(v.providers, jwks.NewCachedProvider(cfg.JWKSURL, cfg.JWKSCacheTTL, nil))
+		v.providers = append(v.providers, jwks.NewCachedProviderWithOptions(jwks.CachedProviderOptions{
+			URL:                 cfg.JWKSURL,
+			TTL:                 cfg.JWKSCacheTTL,
+			RefreshOnUnknownKey: cfg.JWKSRefreshOnUnknownKey,
+			StaleOnError:        cfg.JWKSStaleOnError,
+			MinRefreshInterval:  cfg.JWKSMinRefreshInterval,
+		}))
 	}
 	return v, nil
 }
@@ -148,7 +168,13 @@ func (v *Verifier) verifyRS256(ctx context.Context, kid, unsigned string, sig []
 	}
 	sum := sha256.Sum256([]byte(unsigned))
 	for _, provider := range v.providers {
-		keys, err := provider.Keys(ctx)
+		var keys []jwks.Key
+		var err error
+		if kp, ok := provider.(jwks.KeyIDProvider); ok {
+			keys, err = kp.KeysForKid(ctx, kid)
+		} else {
+			keys, err = provider.Keys(ctx)
+		}
 		if err != nil {
 			continue
 		}

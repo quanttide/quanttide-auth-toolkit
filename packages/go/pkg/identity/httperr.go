@@ -71,7 +71,11 @@ func WWWAuthenticate(err error) string {
 // WriteHTTPError 按 HTTPError 的换算写出响应体，并补上 WWW-Authenticate。
 func WriteHTTPError(w http.ResponseWriter, err error) {
 	status, code, message := HTTPError(err)
-	if challenge := WWWAuthenticate(err); challenge != "" {
+	writeJSONError(w, status, code, message, WWWAuthenticate(err))
+}
+
+func writeJSONError(w http.ResponseWriter, status int, code, message, challenge string) {
+	if challenge != "" {
 		w.Header().Set("WWW-Authenticate", challenge)
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

@@ -159,6 +159,30 @@ const (
 
 要保留自己的响应体形状时，用 `HTTPError` 取 `(status, code, message)` 自行渲染；需要挑战头时再调 `WWWAuthenticate`。
 
+### 自定义错误映射
+
+```go
+type ErrorRule struct {
+	Match   func(error) bool
+	Status  int
+	Code    string
+	Message string
+}
+
+type ErrorMapper struct {
+	Rules []ErrorRule
+}
+
+func Is(target error) func(error) bool
+func (m ErrorMapper) Map(err error) (status int, code, message string)
+func HTTPErrorWith(err error, mapper ErrorMapper) (status int, code, message string)
+func WriteHTTPErrorWith(w http.ResponseWriter, err error, mapper ErrorMapper)
+```
+
+`ErrorMapper` 按顺序匹配 `Rules`，先命中先用；全部未命中时退回 `HTTPError`。`Is(target)` 便于按 `errors.Is` 匹配领域错误。
+
+`WriteHTTPErrorWith` 写出与 `WriteHTTPError` 相同的两层响应体；自定义规则映射到 401 且无具体错误语义时补 `ChallengeInvalidToken`，映射到 403 时补 `ChallengeInsufficientScope`。
+
 ## pkg/tokenverify
 
 `import "github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/tokenverify"`
@@ -169,14 +193,18 @@ const (
 
 ```go
 type Config struct {
-	HMACSecret      string
-	StaticPublicJWK string
-	StaticPublicPEM string
-	JWKSURL         string
-	JWKSCacheTTL    time.Duration
-	Issuer          string
-	Audience        string
-	Now             func() time.Time
+	HMACSecret          string
+	StaticPublicJWK     string
+	StaticPublicPEM     string
+	StaticPublicPEMFile string
+	JWKSURL             string
+	JWKSCacheTTL        time.Duration
+	JWKSRefreshOnUnknownKey bool
+	JWKSStaleOnError    bool
+	JWKSMinRefreshInterval time.Duration
+	Issuer              string
+	Audience            string
+	Now                 func() time.Time
 }
 ```
 
@@ -184,9 +212,13 @@ type Config struct {
 |------|------|
 | `HMACSecret` | HS256 共享密钥。留空时 HS256 令牌一律 `ErrInvalidToken`。 |
 | `StaticPublicJWK` | JWK 或 JWKS JSON 全文（`{"keys":[...]}`）。 |
-| `StaticPublicPEM` | 单个 RSA 公钥的 PEM 全文。 |
+| `StaticPublicPEM` | RSA 公钥 PEM 全文；兼容多块 PEM、PKIX / PKCS1、base64(PEM) 与文件路径。 |
+| `StaticPublicPEMFile` | RSA 公钥 PEM 文件路径；文件内容也可为 base64(PEM)。 |
 | `JWKSURL` | 远程 JWKS 地址。 |
 | `JWKSCacheTTL` | 远程 JWKS 缓存时长；不填或 `<= 0` 时按 5 分钟。 |
+| `JWKSRefreshOnUnknownKey` | 缓存中没有令牌 `kid` 时主动刷新一次；默认关闭。 |
+| `JWKSStaleOnError` | 拉取 JWKS 失败时继续使用已有缓存；默认关闭。 |
+| `JWKSMinRefreshInterval` | 未知 `kid` 强制刷新或失败重试的最小间隔；启用上述选项且未配置时按 30 秒。 |
 | `Issuer` | 非空才校验 `iss`。 |
 | `Audience` | 非空才校验 `aud`。 |
 | `Now` | 注入时钟，测试用；`nil` 时用 `time.Now`。 |
@@ -268,22 +300,48 @@ type Provider interface {
 	Keys(ctx context.Context) ([]Key, error)
 }
 
+type KeyIDProvider interface {
+	KeysForKid(ctx context.Context, kid string) ([]Key, error)
+}
+
+type CachedProviderOptions struct {
+	URL                 string
+	TTL                 time.Duration
+	Client              *http.Client
+	RefreshOnUnknownKey bool
+	StaleOnError        bool
+	MinRefreshInterval  time.Duration
+	Now                 func() time.Time
+}
+
 func NewStaticProvider(keys []Key) *StaticProvider
 func (p *StaticProvider) Keys(ctx context.Context) ([]Key, error)
 
 func NewCachedProvider(url string, ttl time.Duration, client *http.Client) *CachedProvider
+func NewCachedProviderWithOptions(opts CachedProviderOptions) *CachedProvider
 func (p *CachedProvider) Keys(ctx context.Context) ([]Key, error)
+func (p *CachedProvider) KeysForKid(ctx context.Context, kid string) ([]Key, error)
 
 func ParseJWKSet(raw string) ([]Key, error)
 func ParseRSAPublicPEM(raw string) (Key, error)
+func ParseRSAPublicPEMs(raw string) ([]Key, error)
+func ParseRSAPublicPEMBase64(encoded string) ([]Key, error)
+func ReadRSAPublicPEMFile(path string) ([]Key, error)
+func LoadRSAPublicKeys(source string) ([]Key, error)
 ```
 
 | 符号 | 说明 |
 |------|------|
 | `NewStaticProvider` | 固定公钥集合；空集合时 `Keys` 返回 `ErrNoKeys`。 |
-| `NewCachedProvider` | 远程 JWKS；`client` 为 `nil` 时用 `http.DefaultClient`，`ttl <= 0` 时按 5 分钟缓存。 |
+| `NewCachedProvider` | 远程 JWKS；`client` 为 `nil` 时用 `http.DefaultClient`，`ttl <= 0` 时按 5 分钟缓存。保持只按 TTL 刷新的原行为。 |
+| `NewCachedProviderWithOptions` | 按选项创建远程 JWKS；可启用未知 `kid` 刷新、失败时使用旧缓存与最小刷新间隔。 |
+| `KeysForKid` | 按 `kid` 取公钥；启用 `RefreshOnUnknownKey` 时缓存未命中会触发一次刷新（singleflight + 最小间隔）。 |
 | `ParseJWKSet` | 接受单个 JWK 或 JWKS JSON，只取 `kty: RSA` 的条目。 |
-| `ParseRSAPublicPEM` | 解析 PKIX RSA 公钥 PEM。 |
+| `ParseRSAPublicPEM` | 解析第一个 RSA 公钥 PEM，兼容 PKIX 与 PKCS1。 |
+| `ParseRSAPublicPEMs` | 解析多块 PEM 中的全部 RSA 公钥，支持 PKIX（`PUBLIC KEY`）与 PKCS1（`RSA PUBLIC KEY`）。 |
+| `ParseRSAPublicPEMBase64` | 先 base64 解码再解析 PEM。 |
+| `ReadRSAPublicPEMFile` | 读取文件并解析 PEM 或 base64(PEM)。 |
+| `LoadRSAPublicKeys` | 统一加载入口：PEM 全文、base64(PEM) 或文件路径。 |
 
 错误：
 
@@ -294,7 +352,7 @@ var (
 )
 ```
 
-`CachedProvider.Keys` 在 TTL 内直接返回缓存；过期或首次调用时拉取 `url`，响应体最多读 1 MB，非 2xx 返回错误。
+`CachedProvider.Keys` 在 TTL 内直接返回缓存；过期或首次调用时拉取 `url`，响应体最多读 1 MB，非 2xx 返回错误。启用 `StaleOnError` 后，拉取失败且已有缓存时返回旧公钥集合；`RefreshOnUnknownKey` 仅在 `KeysForKid` 命中未知 `kid` 时触发，最小刷新间隔避免重复打上游。
 
 ## pkg/middleware
 
@@ -430,6 +488,7 @@ var ErrInvalidInput error // servicetoken: invalid input
 | `v0.1.1-alpha.1` 起 | `identity.HTTPError`、`identity.WriteHTTPError` 与 `Code*` 常量 |
 | `v0.1.1-alpha.2` 起 | `identity.AuthBaseURL`；`WriteHTTPError` 与中间件补 `WWW-Authenticate`；`Challenge*` 常量 |
 | `v0.1.1` 起 | 收口 alpha 线，API 与 `v0.1.1-alpha.2` 一致，正式版 |
+| `v0.1.2-alpha.1` 起 | JWKS 未知 `kid` 刷新与 stale-on-error、多块/PKCS1/base64/文件公钥加载；`identity.ErrorMapper` 自定义错误映射 |
 | `v0.1.0` 及更早 | 只有 `identity.Err*` 四类错误语义，状态码、响应体、响应头由使用方自定 |
 
 alpha/beta 阶段允许破坏性变更；升级前读 `packages/go/CHANGELOG.md` 的「破坏点」与「迁移动作」。

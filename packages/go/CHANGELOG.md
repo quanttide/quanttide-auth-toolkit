@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.1.2-alpha.1] - 2026-12-19
+
+### 新增
+
+- `pkg/jwks` 新增 `CachedProviderOptions` / `NewCachedProviderWithOptions`：可选启用未知 `kid` 触发刷新、最小刷新间隔与 singleflight、拉取失败时使用已有缓存（stale-on-error）；`NewCachedProvider` 默认行为不变。
+- `pkg/jwks` 新增 `KeyIDProvider` 可选接口；`CachedProvider` 实现 `KeysForKid`，供 `pkg/tokenverify` 在未知 `kid` 时触发刷新。
+- `pkg/jwks` 新增 `ParseRSAPublicPEMs`（多块 PEM、PKIX + PKCS1）、`ParseRSAPublicPEMBase64`、`ReadRSAPublicPEMFile`、`LoadRSAPublicKeys`（PEM / base64(PEM) / 文件路径统一入口）；`ParseRSAPublicPEM` 保持原签名并兼容 PKCS1。
+- `pkg/tokenverify` 新增可选配置 `StaticPublicPEMFile`、`JWKSRefreshOnUnknownKey`、`JWKSStaleOnError`、`JWKSMinRefreshInterval`；`StaticPublicPEM` 也可接受多块 PEM、PKCS1 与 base64(PEM)。
+- `pkg/identity` 新增 `ErrorRule` / `ErrorMapper` / `Is` / `HTTPErrorWith` / `WriteHTTPErrorWith`：在默认 `HTTPError` 映射上叠加自定义 `(status, code, message)` 规则，支持领域错误与 403 挑战头；默认四个 `Code*` 常量与 `WWW-Authenticate` 行为不变。
+
+### 破坏点
+
+无。以上均为新增函数、类型与可选配置，既有默认行为保持不变。
+
+### 迁移动作
+
+无。需要新能力时改用 `NewCachedProviderWithOptions` 或 `tokenverify.Config` 的新可选字段；需要自定义错误码时用 `ErrorMapper` 叠加规则。
+
 ## [0.1.1] - 2026-12-15
 
 本版收口 `0.1.1-beta.1`，包内容与之一致，无新增变更。`0.1.1` 线新增 `identity.HTTPError` / `WriteHTTPError` / `AuthBaseURL` / `WWWAuthenticate` 与挑战常量，`WriteHTTPError` 与 `pkg/middleware` 的 401/403 响应补 `WWW-Authenticate`。`pkg/identity` 的失败映射、挑战头与基址派生自本版起按正式版维护。

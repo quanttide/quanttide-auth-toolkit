@@ -6,9 +6,9 @@ Go 基础库提供接入身份云所需的公共能力：JWT 验签、claims 标
 
 | 路径 | 说明 |
 |------|------|
-| `pkg/identity` | userinfo 校验身份云 `/userinfo`：同时覆盖 access token 与 personal access token（PAT，`qtpat_`），四类失败语义，带现成对外映射（`HTTPError` / `WriteHTTPError`）；`AuthBaseURL` 由网关基址派生身份云基址 |
-| `pkg/tokenverify` | JWT 验签与 claims 标准化，支持 RS256/HS256 |
-| `pkg/jwks` | JWK/JWKS 解析、PEM 解析和远程 JWKS 缓存 |
+| `pkg/identity` | userinfo 校验身份云 `/userinfo`：同时覆盖 access token 与 personal access token（PAT，`qtpat_`），四类失败语义，带现成对外映射（`HTTPError` / `WriteHTTPError`）与可叠加的 `ErrorMapper`；`AuthBaseURL` 由网关基址派生身份云基址 |
+| `pkg/tokenverify` | JWT 验签与 claims 标准化，支持 RS256/HS256；可选启用 JWKS 未知 `kid` 刷新与故障保活 |
+| `pkg/jwks` | JWK/JWKS 解析、多块 PEM（PKIX/PKCS1）与 base64(PEM)/文件加载、远程 JWKS 缓存（可选未知 `kid` 刷新与 stale-on-error） |
 | `pkg/middleware` | HTTP 中间件：Bearer token 验签、身份注入、可选权限检查 |
 | `pkg/rbac` | 角色/权限纯逻辑与内存检查器 |
 | `pkg/owner` | 属主匹配函数 |

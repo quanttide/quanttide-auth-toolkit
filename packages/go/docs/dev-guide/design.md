@@ -32,3 +32,15 @@ toolkit 只承载跨各接入方重复的接入契约：token、claims、HTTP �
 
 `pkg/identity` 不提供缓存开关。撤销要即时生效，缓存的收益是一次往返调用，代价是撤销后仍可用的一段窗口；
 风险与收益不对称，所以不把开关留给使用方。
+
+## JWKS 刷新与故障保活
+
+远程 JWKS 默认按 TTL 刷新，拉取失败即本次验签失败（`NewCachedProvider` 原行为）。
+`NewCachedProviderWithOptions` 可显式启用：未知 `kid` 触发刷新、最小刷新间隔与 singleflight、
+拉取失败时继续使用已有缓存（stale-on-error）。默认关闭，避免未配置使用方的行为变化。
+
+## 错误映射扩展
+
+默认 `HTTPError` / `WriteHTTPError` 的四个对外码与挑战头固定不变。
+`ErrorMapper` 只在默认映射之前叠加领域规则，让接入方的 403、租户缺失等错误不必各自写一份 switch，
+同时保持 401/403 的 `WWW-Authenticate` 由包统一生成。
