@@ -4,13 +4,13 @@
 
 ### Added
 
-- [ ] `pkg/jwks`：未知 `kid` 触发 JWKS 刷新，带最小刷新间隔与 singleflight
-- [ ] `pkg/jwks`：上游拉取失败且已有缓存时继续使用旧密钥（stale-on-error）
-- [ ] `pkg/jwks`：以新选项/新构造器提供刷新与保活能力，保持 `NewCachedProvider` 原有默认行为不变
-- [ ] `pkg/jwks`：支持多块 PEM、PKIX 与 PKCS1 公钥解析
-- [ ] `pkg/jwks` / `pkg/tokenverify`：新增文件路径、原始 PEM、base64(PEM) 统一公钥加载入口，只增加新函数或可选字段
-- [ ] `pkg/identity`：可配置错误映射器，支持自定义 `(status, code, message)`，默认四个 `Code*` 常量与 `WWW-Authenticate` 保持原样
-- [ ] 文档：Go API 参考与 provider 迁移对照（`resolveKey`、`loadPublicKeys`、`mapAuthError` 对应替代）
+- [x] `pkg/jwks`：未知 `kid` 触发 JWKS 刷新，带最小刷新间隔与 singleflight
+- [x] `pkg/jwks`：上游拉取失败且已有缓存时继续使用旧密钥（stale-on-error）
+- [x] `pkg/jwks`：以新选项/新构造器提供刷新与保活能力，保持 `NewCachedProvider` 原有默认行为不变
+- [x] `pkg/jwks`：支持多块 PEM、PKIX 与 PKCS1 公钥解析
+- [x] `pkg/jwks` / `pkg/tokenverify`：新增文件路径、原始 PEM、base64(PEM) 统一公钥加载入口，只增加新函数或可选字段
+- [x] `pkg/identity`：可配置错误映射器，支持自定义 `(status, code, message)`，默认四个 `Code*` 常量与 `WWW-Authenticate` 保持原样
+- [x] 文档：Go API 参考与 provider 迁移对照（`resolveKey`、`loadPublicKeys`、`mapAuthError` 对应替代）
 
 ## [0.2.0] — 定稿
 
