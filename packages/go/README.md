@@ -25,6 +25,14 @@ Go 基础库提供接入身份云所需的公共能力：JWT 验签、claims 标
 
 两者并列，不互相封装：不要把两种校验合并成一个统一接口。
 
+## 从自写鉴权迁移
+
+| 自写实现 | 包内替代 |
+|------|----------|
+| 公钥读取与解析（文件路径、PEM、base64(PEM)、多密钥、PKCS1） | `jwks.LoadRSAPublicKeys` / `jwks.ReadRSAPublicPEMFile` / `jwks.ParseRSAPublicPEMs` |
+| 远程 JWKS 缓存、未知 `kid` 刷新与故障保活 | `jwks.NewCachedProviderWithOptions`，或 `tokenverify.Config` 的 `JWKSRefreshOnUnknownKey` / `JWKSStaleOnError` / `JWKSMinRefreshInterval` |
+| 错误码 switch / `mapAuthError` | `identity.ErrorMapper` + `identity.WriteHTTPErrorWith`（或自行渲染时用 `ErrorMapper.Map`） |
+
 ## 开发
 
 ```bash
